@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.TurniPV" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#F4F1EC</item>
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+    <color name="bg">#F4F1EC</color>
+    <color name="accent">#1F6F5C</color>
+</resources>
