@@ -33,9 +33,13 @@ curl -fsSL "$BASE/turni_server.py" -o "$DIR/server/turni_server.py"
 curl -fsSL "$BASE/aggiorna_app.sh" -o "$DIR/server/aggiorna_app.sh"
 chmod 755 "$DIR/server/aggiorna_app.sh"
 # Dati iniziali: se accanto allo script (o in /tmp) c'e un seed.json lo usa al primo avvio.
+# Altrimenti scarica quelli del repository (turni-pv/server/seed.json).
 for s in ./seed.json /tmp/seed.json; do
   if [ -f "$s" ] && [ ! -f "$DIR/data/turni.db" ]; then cp "$s" "$DIR/data/seed.json"; echo "    dati iniziali: $s"; fi
 done
+if [ ! -f "$DIR/data/turni.db" ] && [ ! -f "$DIR/data/seed.json" ]; then
+  if curl -fsSL "$BASE/seed.json" -o "$DIR/data/seed.json"; then echo "    dati iniziali: dal repository"; else rm -f "$DIR/data/seed.json"; fi
+fi
 chown -R turnipv:turnipv "$DIR"
 
 echo "==> Configurazione ($ENV_FILE)"
