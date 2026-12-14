@@ -25,7 +25,7 @@ Su GitHub: Settings > Secrets and variables > Actions > **New repository secret*
 | `ORACLE_USER` | utente SSH (`ubuntu` su Ubuntu, `opc` su Oracle Linux) |
 | `ORACLE_SSH_KEY` | tutto il contenuto del file della chiave privata SSH della VM (righe `-----BEGIN` ... `-----END` comprese) |
 | `TURNI_CODE` | un codice gruppo scelto da te (6-64 caratteri: lettere, numeri, `.` `_` `-`) |
-| `TURNI_SEED_JSON` | (facoltativo) i turni iniziali in JSON, usati solo alla prima installazione |
+| `TURNI_SEED_JSON` | (facoltativo) turni iniziali diversi da quelli del repository, usati solo alla prima installazione |
 
 Poi: **Actions > "Turni PV - installa su Oracle" > Run workflow**. Il workflow:
 1. si collega alla VM in SSH e installa (o aggiorna) il servizio `turni-pv` sulla porta **8787**, senza toccare Mesh SOS;
@@ -51,7 +51,7 @@ Collegato in SSH alla VM:
 curl -fsSL https://raw.githubusercontent.com/francescosanto73-design/Mesh-SOS-releases/main/turni-pv/server/install.sh | sudo bash
 ```
 
-Lo script stampa alla fine indirizzo, codice gruppo e link di configurazione. Per caricare i turni, prima della prima installazione metti `seed.json` in `/tmp/seed.json`.
+Lo script stampa alla fine indirizzo, codice gruppo e link di configurazione. Alla prima installazione carica i turni di `server/seed.json` (o di `/tmp/seed.json`, se presente).
 Comandi utili: `journalctl -u turni-pv -f` (log), `sudo systemctl restart turni-pv`, `sudo cat /etc/turni-pv.env`.
 I dati stanno in `/opt/turni-pv/data/turni.db`.
 

@@ -1,0 +1,1227 @@
+{
+ "persone": [
+  "Luigi",
+  "Graziella",
+  "Antonella",
+  "Annabella",
+  "Silvana",
+  "Vittoria"
+ ],
+ "turni": [
+  {
+   "mese": "Febbraio 2026",
+   "tipo": "s/d",
+   "d1": "2026-02-07",
+   "d2": "2026-02-08",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Febbraio 2026",
+   "tipo": "s/d",
+   "d1": "2026-02-14",
+   "d2": "2026-02-15",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Febbraio 2026",
+   "tipo": "s/d",
+   "d1": "2026-02-21",
+   "d2": "2026-02-22",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Febbraio 2026",
+   "tipo": "s/d",
+   "d1": "2026-02-28",
+   "d2": "2026-03-01",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Marzo 2026",
+   "tipo": "s/d",
+   "d1": "2026-03-07",
+   "d2": "2026-03-08",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Marzo 2026",
+   "tipo": "s/d",
+   "d1": "2026-03-14",
+   "d2": "2026-03-15",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Marzo 2026",
+   "tipo": "s/d",
+   "d1": "2026-03-21",
+   "d2": "2026-03-22",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Marzo 2026",
+   "tipo": "s/d",
+   "d1": "2026-03-28",
+   "d2": "2026-03-29",
+   "tit": "Antonella",
+   "cam": "Annabella",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Aprile 2026",
+   "tipo": "s/d",
+   "d1": "2026-04-04",
+   "d2": "2026-04-05",
+   "tit": "Annabella",
+   "cam": "Antonella",
+   "fest": "Pasqua",
+   "proposta": false
+  },
+  {
+   "mese": "Aprile 2026",
+   "tipo": "festivo",
+   "d1": "2026-04-05",
+   "d2": "2026-04-06",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "Pasquetta (Lunedi dell’Angelo)",
+   "proposta": false
+  },
+  {
+   "mese": "Aprile 2026",
+   "tipo": "s/d",
+   "d1": "2026-04-11",
+   "d2": "2026-04-12",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Aprile 2026",
+   "tipo": "s/d",
+   "d1": "2026-04-18",
+   "d2": "2026-04-19",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Aprile 2026",
+   "tipo": "s/d",
+   "d1": "2026-04-25",
+   "d2": "2026-04-26",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "25 aprile - Festa della Liberazione",
+   "proposta": false
+  },
+  {
+   "mese": "Maggio 2026",
+   "tipo": "festivo",
+   "d1": "2026-04-30",
+   "d2": "2026-05-01",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "1 maggio - Festa del Lavoro",
+   "proposta": false
+  },
+  {
+   "mese": "Maggio 2026",
+   "tipo": "s/d",
+   "d1": "2026-05-02",
+   "d2": "2026-05-03",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Maggio 2026",
+   "tipo": "s/d",
+   "d1": "2026-05-09",
+   "d2": "2026-05-10",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Maggio 2026",
+   "tipo": "s/d",
+   "d1": "2026-05-16",
+   "d2": "2026-05-17",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Maggio 2026",
+   "tipo": "s/d",
+   "d1": "2026-05-23",
+   "d2": "2026-05-24",
+   "tit": "Antonella",
+   "cam": "Annabella",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Maggio 2026",
+   "tipo": "s/d",
+   "d1": "2026-05-30",
+   "d2": "2026-05-31",
+   "tit": "Annabella",
+   "cam": "Antonella",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Giugno 2026",
+   "tipo": "festivo",
+   "d1": "2026-06-01",
+   "d2": "2026-06-02",
+   "tit": "Silvana",
+   "cam": "Luigi",
+   "fest": "2 giugno - Festa della Repubblica",
+   "proposta": false
+  },
+  {
+   "mese": "Giugno 2026",
+   "tipo": "s/d",
+   "d1": "2026-06-06",
+   "d2": "2026-06-07",
+   "tit": "Luigi",
+   "cam": "Graziella",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Giugno 2026",
+   "tipo": "s/d",
+   "d1": "2026-06-13",
+   "d2": "2026-06-14",
+   "tit": "Graziella",
+   "cam": "Silvana",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Giugno 2026",
+   "tipo": "m/g",
+   "d1": "2026-06-17",
+   "d2": "2026-06-18",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Giugno 2026",
+   "tipo": "s/d",
+   "d1": "2026-06-20",
+   "d2": "2026-06-21",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Giugno 2026",
+   "tipo": "m/g",
+   "d1": "2026-06-24",
+   "d2": "2026-06-25",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Giugno 2026",
+   "tipo": "s/d",
+   "d1": "2026-06-27",
+   "d2": "2026-06-28",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Luglio 2026",
+   "tipo": "m/g",
+   "d1": "2026-07-01",
+   "d2": "2026-07-02",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Luglio 2026",
+   "tipo": "s/d",
+   "d1": "2026-07-04",
+   "d2": "2026-07-05",
+   "tit": "Silvana",
+   "cam": "Graziella",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Luglio 2026",
+   "tipo": "m/g",
+   "d1": "2026-07-08",
+   "d2": "2026-07-09",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Luglio 2026",
+   "tipo": "s/d",
+   "d1": "2026-07-11",
+   "d2": "2026-07-12",
+   "tit": "Graziella",
+   "cam": "Silvana",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Luglio 2026",
+   "tipo": "m/g",
+   "d1": "2026-07-15",
+   "d2": "2026-07-16",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Luglio 2026",
+   "tipo": "s/d",
+   "d1": "2026-07-18",
+   "d2": "2026-07-19",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Luglio 2026",
+   "tipo": "s/d",
+   "d1": "2026-07-25",
+   "d2": "2026-07-26",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Agosto 2026",
+   "tipo": "s/d",
+   "d1": "2026-08-01",
+   "d2": "2026-08-02",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Agosto 2026",
+   "tipo": "s/d",
+   "d1": "2026-08-08",
+   "d2": "2026-08-09",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Agosto 2026",
+   "tipo": "s/d",
+   "d1": "2026-08-15",
+   "d2": "2026-08-16",
+   "tit": "Vittoria",
+   "cam": "",
+   "fest": "Ferragosto",
+   "proposta": false
+  },
+  {
+   "mese": "Agosto 2026",
+   "tipo": "s/d",
+   "d1": "2026-08-22",
+   "d2": "2026-08-23",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Agosto 2026",
+   "tipo": "s/d",
+   "d1": "2026-08-29",
+   "d2": "2026-08-30",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Settembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-09-05",
+   "d2": "2026-09-06",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Settembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-09-12",
+   "d2": "2026-09-13",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Settembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-09-19",
+   "d2": "2026-09-20",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Settembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-09-26",
+   "d2": "2026-09-27",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Ottobre 2026",
+   "tipo": "s/d",
+   "d1": "2026-10-03",
+   "d2": "2026-10-04",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Ottobre 2026",
+   "tipo": "s/d",
+   "d1": "2026-10-10",
+   "d2": "2026-10-11",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Ottobre 2026",
+   "tipo": "s/d",
+   "d1": "2026-10-17",
+   "d2": "2026-10-18",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Ottobre 2026",
+   "tipo": "s/d",
+   "d1": "2026-10-24",
+   "d2": "2026-10-25",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": false
+  },
+  {
+   "mese": "Novembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-10-31",
+   "d2": "2026-11-01",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "Tutti i Santi",
+   "proposta": true
+  },
+  {
+   "mese": "Novembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-11-07",
+   "d2": "2026-11-08",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Novembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-11-14",
+   "d2": "2026-11-15",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Novembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-11-21",
+   "d2": "2026-11-22",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Novembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-11-28",
+   "d2": "2026-11-29",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Dicembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-12-05",
+   "d2": "2026-12-06",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Dicembre 2026",
+   "tipo": "festivo",
+   "d1": "2026-12-07",
+   "d2": "2026-12-08",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "Immacolata Concezione",
+   "proposta": true
+  },
+  {
+   "mese": "Dicembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-12-12",
+   "d2": "2026-12-13",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Dicembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-12-19",
+   "d2": "2026-12-20",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Dicembre 2026",
+   "tipo": "festivo",
+   "d1": "2026-12-24",
+   "d2": "2026-12-25",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "Natale",
+   "proposta": true
+  },
+  {
+   "mese": "Dicembre 2026",
+   "tipo": "s/d",
+   "d1": "2026-12-26",
+   "d2": "2026-12-27",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "Santo Stefano",
+   "proposta": true
+  },
+  {
+   "mese": "Gennaio 2027",
+   "tipo": "festivo",
+   "d1": "2026-12-31",
+   "d2": "2027-01-01",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "Capodanno",
+   "proposta": true
+  },
+  {
+   "mese": "Gennaio 2027",
+   "tipo": "s/d",
+   "d1": "2027-01-02",
+   "d2": "2027-01-03",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Gennaio 2027",
+   "tipo": "festivo",
+   "d1": "2027-01-05",
+   "d2": "2027-01-06",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "Epifania",
+   "proposta": true
+  },
+  {
+   "mese": "Gennaio 2027",
+   "tipo": "s/d",
+   "d1": "2027-01-09",
+   "d2": "2027-01-10",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Gennaio 2027",
+   "tipo": "s/d",
+   "d1": "2027-01-16",
+   "d2": "2027-01-17",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Gennaio 2027",
+   "tipo": "s/d",
+   "d1": "2027-01-23",
+   "d2": "2027-01-24",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Gennaio 2027",
+   "tipo": "s/d",
+   "d1": "2027-01-30",
+   "d2": "2027-01-31",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Febbraio 2027",
+   "tipo": "s/d",
+   "d1": "2027-02-06",
+   "d2": "2027-02-07",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Febbraio 2027",
+   "tipo": "s/d",
+   "d1": "2027-02-13",
+   "d2": "2027-02-14",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Febbraio 2027",
+   "tipo": "s/d",
+   "d1": "2027-02-20",
+   "d2": "2027-02-21",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Febbraio 2027",
+   "tipo": "s/d",
+   "d1": "2027-02-27",
+   "d2": "2027-02-28",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Marzo 2027",
+   "tipo": "s/d",
+   "d1": "2027-03-06",
+   "d2": "2027-03-07",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Marzo 2027",
+   "tipo": "s/d",
+   "d1": "2027-03-13",
+   "d2": "2027-03-14",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Marzo 2027",
+   "tipo": "s/d",
+   "d1": "2027-03-20",
+   "d2": "2027-03-21",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Marzo 2027",
+   "tipo": "s/d",
+   "d1": "2027-03-27",
+   "d2": "2027-03-28",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "Pasqua",
+   "proposta": true
+  },
+  {
+   "mese": "Marzo 2027",
+   "tipo": "festivo",
+   "d1": "2027-03-28",
+   "d2": "2027-03-29",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "Lunedi dell'Angelo (Pasquetta)",
+   "proposta": true
+  },
+  {
+   "mese": "Aprile 2027",
+   "tipo": "s/d",
+   "d1": "2027-04-03",
+   "d2": "2027-04-04",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Aprile 2027",
+   "tipo": "s/d",
+   "d1": "2027-04-10",
+   "d2": "2027-04-11",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Aprile 2027",
+   "tipo": "s/d",
+   "d1": "2027-04-17",
+   "d2": "2027-04-18",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Aprile 2027",
+   "tipo": "s/d",
+   "d1": "2027-04-24",
+   "d2": "2027-04-25",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "Festa della Liberazione",
+   "proposta": true
+  },
+  {
+   "mese": "Maggio 2027",
+   "tipo": "s/d",
+   "d1": "2027-05-01",
+   "d2": "2027-05-02",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "Festa del Lavoro",
+   "proposta": true
+  },
+  {
+   "mese": "Maggio 2027",
+   "tipo": "s/d",
+   "d1": "2027-05-08",
+   "d2": "2027-05-09",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Maggio 2027",
+   "tipo": "s/d",
+   "d1": "2027-05-15",
+   "d2": "2027-05-16",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Maggio 2027",
+   "tipo": "s/d",
+   "d1": "2027-05-22",
+   "d2": "2027-05-23",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Maggio 2027",
+   "tipo": "s/d",
+   "d1": "2027-05-29",
+   "d2": "2027-05-30",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Giugno 2027",
+   "tipo": "festivo",
+   "d1": "2027-06-01",
+   "d2": "2027-06-02",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "Festa della Repubblica",
+   "proposta": true
+  },
+  {
+   "mese": "Giugno 2027",
+   "tipo": "s/d",
+   "d1": "2027-06-05",
+   "d2": "2027-06-06",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Giugno 2027",
+   "tipo": "s/d",
+   "d1": "2027-06-12",
+   "d2": "2027-06-13",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Giugno 2027",
+   "tipo": "s/d",
+   "d1": "2027-06-19",
+   "d2": "2027-06-20",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Giugno 2027",
+   "tipo": "s/d",
+   "d1": "2027-06-26",
+   "d2": "2027-06-27",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Luglio 2027",
+   "tipo": "s/d",
+   "d1": "2027-07-03",
+   "d2": "2027-07-04",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Luglio 2027",
+   "tipo": "s/d",
+   "d1": "2027-07-10",
+   "d2": "2027-07-11",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Luglio 2027",
+   "tipo": "s/d",
+   "d1": "2027-07-17",
+   "d2": "2027-07-18",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Luglio 2027",
+   "tipo": "s/d",
+   "d1": "2027-07-24",
+   "d2": "2027-07-25",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Agosto 2027",
+   "tipo": "s/d",
+   "d1": "2027-07-31",
+   "d2": "2027-08-01",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Agosto 2027",
+   "tipo": "s/d",
+   "d1": "2027-08-07",
+   "d2": "2027-08-08",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Agosto 2027",
+   "tipo": "s/d",
+   "d1": "2027-08-14",
+   "d2": "2027-08-15",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "Ferragosto (Assunzione)",
+   "proposta": true
+  },
+  {
+   "mese": "Agosto 2027",
+   "tipo": "s/d",
+   "d1": "2027-08-21",
+   "d2": "2027-08-22",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Agosto 2027",
+   "tipo": "s/d",
+   "d1": "2027-08-28",
+   "d2": "2027-08-29",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Settembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-09-04",
+   "d2": "2027-09-05",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Settembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-09-11",
+   "d2": "2027-09-12",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Settembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-09-18",
+   "d2": "2027-09-19",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Settembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-09-25",
+   "d2": "2027-09-26",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Ottobre 2027",
+   "tipo": "s/d",
+   "d1": "2027-10-02",
+   "d2": "2027-10-03",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Ottobre 2027",
+   "tipo": "s/d",
+   "d1": "2027-10-09",
+   "d2": "2027-10-10",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Ottobre 2027",
+   "tipo": "s/d",
+   "d1": "2027-10-16",
+   "d2": "2027-10-17",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Ottobre 2027",
+   "tipo": "s/d",
+   "d1": "2027-10-23",
+   "d2": "2027-10-24",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Ottobre 2027",
+   "tipo": "s/d",
+   "d1": "2027-10-30",
+   "d2": "2027-10-31",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Novembre 2027",
+   "tipo": "festivo",
+   "d1": "2027-10-31",
+   "d2": "2027-11-01",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "Tutti i Santi",
+   "proposta": true
+  },
+  {
+   "mese": "Novembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-11-06",
+   "d2": "2027-11-07",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Novembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-11-13",
+   "d2": "2027-11-14",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Novembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-11-20",
+   "d2": "2027-11-21",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Novembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-11-27",
+   "d2": "2027-11-28",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Dicembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-12-04",
+   "d2": "2027-12-05",
+   "tit": "Silvana",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Dicembre 2027",
+   "tipo": "festivo",
+   "d1": "2027-12-07",
+   "d2": "2027-12-08",
+   "tit": "Luigi",
+   "cam": "",
+   "fest": "Immacolata Concezione",
+   "proposta": true
+  },
+  {
+   "mese": "Dicembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-12-11",
+   "d2": "2027-12-12",
+   "tit": "Graziella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Dicembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-12-18",
+   "d2": "2027-12-19",
+   "tit": "Antonella",
+   "cam": "",
+   "fest": "",
+   "proposta": true
+  },
+  {
+   "mese": "Dicembre 2027",
+   "tipo": "s/d",
+   "d1": "2027-12-25",
+   "d2": "2027-12-26",
+   "tit": "Annabella",
+   "cam": "",
+   "fest": "Natale; Santo Stefano",
+   "proposta": true
+  }
+ ],
+ "overrides": [
+  {
+   "shift_id": "2026-02-14",
+   "original_holder": "Graziella",
+   "new_holder": "Luigi",
+   "from_request": "5j02csywqkuwq5loh8hv"
+  },
+  {
+   "shift_id": "2026-11-07",
+   "original_holder": "Graziella",
+   "new_holder": "Luigi",
+   "from_request": "nm4xnvqig3xct7xwzr76"
+  },
+  {
+   "shift_id": "2026-12-31",
+   "original_holder": "Graziella",
+   "new_holder": "Luigi",
+   "from_request": "ffnxd6y0lp85cc4brhio"
+  }
+ ],
+ "requests": [
+  {
+   "id": "5j02csywqkuwq5loh8hv",
+   "shift_id": "2026-02-14",
+   "shift_label": "14 feb-15 feb",
+   "mese": "Febbraio 2026",
+   "from": "Graziella",
+   "status": "accepted",
+   "created_at": 1792924905255,
+   "accepted_by": "Luigi",
+   "accepted_at": 1792924919880
+  },
+  {
+   "id": "ffnxd6y0lp85cc4brhio",
+   "shift_id": "2026-12-31",
+   "shift_label": "31 dic-1 gen",
+   "mese": "Gennaio 2027",
+   "from": "Graziella",
+   "status": "accepted",
+   "created_at": 1797229907671,
+   "accepted_by": "Luigi",
+   "accepted_at": 1797229970718
+  },
+  {
+   "id": "n2rq7fiora6zn2s8kaul",
+   "shift_id": "2026-12-31",
+   "shift_label": "31 dic-1 gen",
+   "mese": "Gennaio 2027",
+   "from": "Graziella",
+   "status": "cancelled",
+   "created_at": 1797229884315,
+   "cancelled_at": 1797229903827
+  },
+  {
+   "id": "nm4xnvqig3xct7xwzr76",
+   "shift_id": "2026-11-07",
+   "shift_label": "7 nov-8 nov",
+   "mese": "Novembre 2026",
+   "from": "Graziella",
+   "status": "accepted",
+   "created_at": 1792925237464,
+   "accepted_by": "Luigi",
+   "accepted_at": 1792925261236
+  }
+ ]
+}
