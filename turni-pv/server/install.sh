@@ -13,8 +13,13 @@ PORT="${TURNI_PORT:-8787}"
 BASE="https://raw.githubusercontent.com/${REPO}/${BRANCH}/turni-pv/server"
 DIR=/opt/turni-pv
 ENV_FILE=/etc/turni-pv.env
+NEW_CODE="${TURNI_CODE:-}"      # codice gruppo scelto (facoltativo); altrimenti ne crea uno
+QUIET="${TURNI_QUIET:-0}"       # 1 = non stampare codice e indirizzo (es. nei log pubblici di GitHub)
 
 if [ "$(id -u)" -ne 0 ]; then echo "Lancia lo script con sudo."; exit 1; fi
+if [ -n "$NEW_CODE" ] && ! printf '%s' "$NEW_CODE" | grep -Eq '^[A-Za-z0-9._-]{6,64}$'; then
+  echo "Codice gruppo non valido: 6-64 caratteri tra lettere, numeri, punto, trattino e trattino basso."; exit 1
+fi
 command -v python3 >/dev/null || { echo "Serve python3: installalo (apt install python3 / dnf install python3)."; exit 1; }
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3,8) else 1)' || { echo "Serve Python 3.8 o successivo."; exit 1; }
 command -v curl >/dev/null || { echo "Serve curl."; exit 1; }
@@ -35,7 +40,7 @@ chown -R turnipv:turnipv "$DIR"
 
 echo "==> Configurazione ($ENV_FILE)"
 if [ ! -f "$ENV_FILE" ]; then
-  CODE="$(python3 -c 'import secrets;print(secrets.token_urlsafe(9))')"
+  CODE="${NEW_CODE:-$(python3 -c 'import secrets;print(secrets.token_urlsafe(9))')}"
   cat > "$ENV_FILE" <<EOF
 # Codice gruppo: lo inseriscono i colleghi nell'app (o arriva col link di configurazione).
 TURNI_CODE=$CODE
@@ -45,10 +50,37 @@ TURNI_UPDATES_DIR=$DIR/updates
 TURNI_REPO=$REPO
 EOF
   chmod 640 "$ENV_FILE"; chown root:turnipv "$ENV_FILE"
+elif [ -n "$NEW_CODE" ]; then
+  python3 - "$ENV_FILE" "$NEW_CODE" <<'PY'
+import re, sys
+p, code = sys.argv[1], sys.argv[2]
+s = open(p).read()
+s = re.sub(r"(?m)^TURNI_CODE=.*$", lambda m: "TURNI_CODE=" + code, s)
+open(p, "w").write(s)
+PY
 fi
 # shellcheck disable=SC1090
 . "$ENV_FILE"
 PORT="$TURNI_PORT"
+
+echo "==> Chiave di firma dell'app ($DIR/keys)"
+# Creata una volta sola e conservata qui: GitHub Actions la legge via SSH per firmare l'APK.
+# Tutti gli aggiornamenti devono avere la stessa firma: non cancellarla (e fanne una copia).
+install -d -m 700 -o root -g root "$DIR/keys"
+if [ ! -f "$DIR/keys/turnipv.p12" ]; then
+  command -v openssl >/dev/null || { echo "Serve openssl."; exit 1; }
+  KPW="$(openssl rand -hex 16)"
+  openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 10000 -subj "/CN=Turni PV" \
+    -keyout "$DIR/keys/key.pem" -out "$DIR/keys/cert.pem" 2>/dev/null
+  openssl pkcs12 -export -name turnipv -inkey "$DIR/keys/key.pem" -in "$DIR/keys/cert.pem" \
+    -out "$DIR/keys/turnipv.p12" -passout "pass:$KPW"
+  rm -f "$DIR/keys/key.pem"
+  printf '%s\n' "$KPW" > "$DIR/keys/password.txt"
+  chmod 600 "$DIR/keys/"*
+  echo "    creata"
+else
+  echo "    gia presente"
+fi
 
 echo "==> Servizio systemd"
 cat > /etc/systemd/system/turni-pv.service <<EOF
@@ -122,6 +154,10 @@ if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null; then echo "==> Serv
 # Prima copia dell'app, se gia pubblicata
 systemctl start turni-pv-aggiorna.service || true
 
+if [ "$QUIET" = "1" ]; then
+  echo "==> Turni PV installato e attivo sulla porta $PORT (codice e indirizzo non stampati)."
+  exit 0
+fi
 IP="$(curl -fsS --max-time 5 https://ifconfig.me 2>/dev/null || echo IP_PUBBLICO)"
 URL="http://$IP:$PORT"
 LINK="turnipv://config?server=$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=""))' "$URL")&code=$TURNI_CODE"

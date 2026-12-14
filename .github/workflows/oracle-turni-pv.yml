@@ -1,0 +1,89 @@
+name: Turni PV - installa su Oracle
+# Installa o aggiorna il servizio Turni PV sulla VM Oracle, collegandosi in SSH.
+# Si avvia a mano: Actions > "Turni PV - installa su Oracle" > Run workflow.
+#
+# Secrets necessari (Settings > Secrets and variables > Actions):
+#   ORACLE_HOST      IP pubblico della VM
+#   ORACLE_USER      utente SSH (ubuntu oppure opc)
+#   ORACLE_SSH_KEY   contenuto del file della chiave privata SSH (senza passphrase)
+#   TURNI_CODE       codice gruppo scelto da te (6-64 tra lettere, numeri, . _ -)
+#   TURNI_SEED_JSON  (facoltativo) i turni iniziali, usati solo alla prima installazione
+#
+# Il repository e pubblico: il log non mostra mai codice gruppo, IP ne turni.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: oracle-turni-pv
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Controllo dei Secrets
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USER }}
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          TURNI_CODE: ${{ secrets.TURNI_CODE }}
+        run: |
+          miss=""
+          for v in ORACLE_HOST ORACLE_USER ORACLE_SSH_KEY TURNI_CODE; do [ -n "${!v}" ] || miss="$miss $v"; done
+          if [ -n "$miss" ]; then echo "::error::Mancano i Secrets:$miss (vedi turni-pv/README.md)"; exit 1; fi
+
+      - name: Chiave SSH
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$ORACLE_SSH_KEY" | tr -d '\r' > ~/.ssh/oracle
+          chmod 600 ~/.ssh/oracle
+          ssh-keyscan -T 15 "$ORACLE_HOST" > ~/.ssh/known_hosts 2>/dev/null || true
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::La VM non risponde sulla porta SSH (22)."; exit 1; }
+
+      - name: Installa sulla VM
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USER }}
+          TURNI_CODE: ${{ secrets.TURNI_CODE }}
+          TURNI_SEED_JSON: ${{ secrets.TURNI_SEED_JSON }}
+        run: |
+          SSH="ssh -i $HOME/.ssh/oracle -o BatchMode=yes -o ConnectTimeout=20 $ORACLE_USER@$ORACLE_HOST"
+          if [ -n "$TURNI_SEED_JSON" ]; then
+            printf '%s' "$TURNI_SEED_JSON" | python3 -c 'import json,sys; json.load(sys.stdin)' \
+              || { echo "::error::TURNI_SEED_JSON non e un JSON valido"; exit 1; }
+            printf '%s' "$TURNI_SEED_JSON" | $SSH 'umask 077; cat > /tmp/seed.json'
+          fi
+          # Il codice passa sullo standard input, non sulla riga di comando.
+          { printf 'export TURNI_CODE=%q TURNI_QUIET=1\n' "$TURNI_CODE"; cat turni-pv/server/install.sh; } \
+            | $SSH 'sudo bash -s'
+          $SSH 'rm -f /tmp/seed.json'
+
+      - name: Verifica da Internet (porta 8787)
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+        run: |
+          if curl -fsS --max-time 15 "http://$ORACLE_HOST:8787/api/health" >/dev/null; then
+            echo "Il servizio risponde da Internet." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            msg="Il servizio e attivo sulla VM ma non si raggiunge da Internet: apri la porta TCP 8787 nella Security List della console Oracle, poi rilancia questo workflow."
+            echo "::warning::$msg"; echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Compila e pubblica l'app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/build-turni-pv.yml/dispatches" -f ref=main
+          echo "Avviato 'Build Turni PV': tra qualche minuto l'app firmata sara sulla VM." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Pulizia
+        if: always()
+        run: rm -f ~/.ssh/oracle
