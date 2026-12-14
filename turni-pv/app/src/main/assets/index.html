@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Turni PV</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f4f1ec; --surface:#ffffff; --surface-2:#eae5db; --fg:#211f1a; --fg-muted:#6b6459; --border:#ddd6c8;
+  --accent:#1f6f5c; --accent-fg:#ffffff; --warn:#9a6a1f; --warn-bg:#f4e3c5; --propose-bg:#f2e2d4; --propose-fg:#8a5327;
+  --cambio-bg:#dfe6ef; --cambio-fg:#33577e; --today-ring:#1f6f5c; --err:#a3362b; --err-bg:#f6dcd8;
+  --shadow: 0 1px 2px rgba(30,25,15,.06), 0 6px 16px rgba(30,25,15,.05);
+  --p-luigi:#2f5fa0; --p-graziella:#a0477f; --p-antonella:#1f8a72; --p-annabella:#bf6a2c; --p-silvana:#6a59a8; --p-vittoria:#716a60;
+  --sans: system-ui, -apple-system, "Roboto", "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Roboto Mono", "SFMono-Regular", monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --bg:#1a1814; --surface:#242019; --surface-2:#2d2920; --fg:#f1ece1; --fg-muted:#aba194; --border:#3a3428;
+    --accent:#4fb89a; --accent-fg:#13231d; --warn:#e0b45c; --warn-bg:#3a2f16; --propose-bg:#3a2c1e; --propose-fg:#e3a876;
+    --cambio-bg:#1e2a38; --cambio-fg:#8db2db; --today-ring:#4fb89a; --err:#f09a8e; --err-bg:#3d221e;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 20px rgba(0,0,0,.35);
+    --p-luigi:#6f9fdd; --p-graziella:#d98cbe; --p-antonella:#4fcaa8; --p-annabella:#e3a05a; --p-silvana:#a99bdf; --p-vittoria:#b3aa9c;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg); color:var(--fg); font:14px/1.4 var(--sans); padding:0 16px; -webkit-tap-highlight-color:transparent;}
+.mono{font-family:var(--mono); font-variant-numeric:tabular-nums;}
+.page{max-width:560px; margin:0 auto;}
+button{font-family:inherit}
+
+header.top{position:sticky; top:0; z-index:15; background:var(--surface); border-bottom:1px solid var(--border);
+  padding:14px 16px 10px; margin:0 -16px;}
+.top-row{display:flex; align-items:center; justify-content:space-between; gap:8px;}
+h1{font-family:var(--mono); font-size:1.15rem; font-weight:700; margin:0;}
+.subtitle{font-size:.72rem; color:var(--fg-muted); margin-top:2px;}
+.iconbtn{border:1px solid var(--border); background:var(--surface-2); color:var(--fg); border-radius:9px; width:38px; height:34px;
+  font-size:1.05rem; cursor:pointer; flex:0 0 auto;}
+.conn{font-size:.68rem; font-weight:600; color:var(--fg-muted); display:flex; align-items:center; gap:5px; margin-left:auto; margin-right:8px;}
+.conn .led{width:8px; height:8px; border-radius:50%; background:var(--fg-muted);}
+.conn.ok .led{background:var(--accent);}
+.conn.off .led{background:var(--err);}
+.tabs{display:flex; gap:6px; margin-top:12px;}
+.tab{flex:1; text-align:center; padding:8px 10px; border-radius:9px; border:1px solid var(--border); background:var(--surface-2);
+  color:var(--fg-muted); font-size:.82rem; font-weight:600; cursor:pointer; position:relative;}
+.tab[aria-selected="true"]{background:var(--accent); color:var(--accent-fg); border-color:var(--accent);}
+.tab .badge{position:absolute; top:-6px; right:4px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:var(--warn);
+  color:var(--surface); font-size:.62rem; font-weight:700; display:flex; align-items:center; justify-content:center;}
+.whoami{display:flex; align-items:center; gap:8px; margin-top:12px; font-size:.78rem; color:var(--fg-muted);}
+.whoami select{font:600 .82rem var(--sans); color:var(--fg); background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:5px 8px;}
+
+main{padding-bottom:48px;}
+.banner{margin-top:12px; border-radius:12px; padding:10px 14px; font-size:.8rem; display:flex; align-items:center; gap:10px;}
+.banner.upd{background:var(--cambio-bg); color:var(--cambio-fg);}
+.banner.off{background:var(--err-bg); color:var(--err);}
+.banner .grow{flex:1}
+
+.hero{margin-top:14px; border-radius:14px; background:var(--surface); border:1px solid var(--border); box-shadow:var(--shadow); padding:14px 16px;}
+.hero-label{font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; color:var(--fg-muted); font-weight:600;}
+.hero-main{display:flex; align-items:center; gap:14px; margin-top:8px;}
+.hero-dates{font-family:var(--mono); font-weight:700; font-size:1.3rem; line-height:1.15;}
+.hero-dates small{display:block; font-size:.66rem; font-weight:500; color:var(--fg-muted); text-transform:uppercase; letter-spacing:.05em;}
+.hero-who{margin-left:auto; text-align:right;}
+.hero-name{font-size:1.05rem; font-weight:700;}
+.hero-tags{display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;}
+.hero-mine{margin-top:10px; padding-top:10px; border-top:1px dashed var(--border); font-size:.8rem; color:var(--fg-muted);}
+.hero-mine b{color:var(--fg);}
+
+.filterbar{margin-top:14px;}
+.chiprow{display:flex; gap:6px; overflow-x:auto; padding-bottom:4px;}
+.chiprow::-webkit-scrollbar{display:none;}
+.chip{flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:6px 12px; border-radius:20px; border:1px solid var(--border);
+  background:var(--surface); color:var(--fg); font-size:.78rem; font-weight:600; cursor:pointer; white-space:nowrap;}
+.chip[aria-pressed="true"]{background:var(--surface-2); border-color:var(--fg-muted);}
+.dot{width:9px; height:9px; border-radius:50%; flex:0 0 auto; display:inline-block;}
+.togglewrap{display:flex; align-items:center; justify-content:space-between; margin-top:10px; font-size:.78rem; color:var(--fg-muted);}
+.switch{position:relative; width:38px; height:22px; border-radius:11px; background:var(--surface-2); border:1px solid var(--border); cursor:pointer; flex:0 0 auto;}
+.switch::after{content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--fg-muted); transition:transform .15s;}
+.switch[aria-pressed="true"]{background:var(--accent); border-color:var(--accent);}
+.switch[aria-pressed="true"]::after{transform:translateX(16px); background:var(--accent-fg);}
+
+.month-head{position:sticky; top:var(--head-h,150px); z-index:5; background:var(--bg); padding:14px 2px 6px; font-family:var(--mono);
+  font-size:.78rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--fg-muted);}
+.card{display:flex; gap:12px; align-items:flex-start; background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:12px 14px; margin-bottom:8px; box-shadow:var(--shadow);}
+.card.is-today{outline:2px solid var(--today-ring); outline-offset:1px;}
+.card.is-proposta{background:var(--propose-bg);}
+.card.is-past{opacity:.62;}
+.date-block{font-family:var(--mono); font-weight:700; font-size:1rem; min-width:64px; line-height:1.2;}
+.date-block .wd{display:block; font-size:.64rem; font-weight:600; color:var(--fg-muted); text-transform:uppercase;}
+.card-mid{flex:1; min-width:0;}
+.card-name{font-weight:700; font-size:.98rem; display:flex; align-items:center; gap:7px;}
+.card-sub{font-size:.76rem; color:var(--fg-muted); margin-top:4px; display:flex; gap:6px; flex-wrap:wrap;}
+.tag{display:inline-flex; align-items:center; font-size:.68rem; font-weight:600; padding:2px 7px; border-radius:6px; white-space:nowrap;}
+.tag.festivo{background:var(--warn-bg); color:var(--warn);}
+.tag.cambio{background:var(--cambio-bg); color:var(--cambio-fg);}
+.tag.proposta{background:var(--propose-bg); color:var(--propose-fg); border:1px solid var(--propose-fg);}
+.tag.open-req{background:var(--warn-bg); color:var(--warn); border:1px solid var(--warn);}
+.card-actions{margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;}
+.btn{display:inline-flex; align-items:center; font-size:.74rem; font-weight:700; padding:7px 11px; border-radius:8px; cursor:pointer;
+  border:1px solid var(--border); background:var(--surface-2); color:var(--fg);}
+.btn.primary{background:var(--accent); color:var(--accent-fg); border-color:var(--accent);}
+.btn.quiet{background:transparent; color:var(--fg-muted);}
+.btn:disabled{opacity:.5; cursor:default;}
+.empty{text-align:center; color:var(--fg-muted); font-size:.85rem; padding:30px 10px;}
+
+.sum-card,.swap-card{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:10px; box-shadow:var(--shadow);}
+.swap-card{padding:12px 14px; margin-bottom:8px;}
+.sum-row{display:flex; align-items:center; gap:10px; margin-bottom:12px;}
+.sum-row:last-child{margin-bottom:0;}
+.sum-name{width:92px; font-size:.82rem; font-weight:700; display:flex; align-items:center; gap:6px; flex:0 0 auto;}
+.sum-bar-track{flex:1; height:10px; border-radius:5px; background:var(--surface-2); overflow:hidden;}
+.sum-bar-fill{height:100%; border-radius:5px;}
+.sum-count{font-family:var(--mono); font-weight:700; font-size:.82rem; width:28px; text-align:right;}
+.note{font-size:.78rem; color:var(--fg-muted); line-height:1.5; margin:0;}
+.note strong{color:var(--fg);}
+h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:var(--fg-muted); margin:0 0 10px;}
+#view-sum,#view-swap{margin-top:16px;}
+.swap-top{display:flex; justify-content:space-between; align-items:baseline; gap:8px;}
+.swap-date{font-family:var(--mono); font-weight:700; font-size:.88rem;}
+.swap-status{font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em;}
+.swap-status.open{color:var(--warn);} .swap-status.accepted{color:var(--accent);} .swap-status.cancelled{color:var(--fg-muted);}
+.swap-who{font-size:.8rem; margin-top:4px;}
+
+/* Impostazioni / primo avvio */
+#setup{position:fixed; inset:0; z-index:40; background:var(--bg); overflow:auto; padding:24px 20px;}
+#setup .box{max-width:460px; margin:0 auto;}
+#setup h2{font-family:var(--mono); margin:0 0 6px; font-size:1.2rem;}
+#setup label{display:block; font-size:.78rem; font-weight:600; color:var(--fg-muted); margin:16px 0 6px;}
+#setup input{width:100%; font:500 .95rem var(--sans); padding:11px 12px; border-radius:10px; border:1px solid var(--border);
+  background:var(--surface); color:var(--fg);}
+#setup .row{display:flex; gap:8px; margin-top:18px; flex-wrap:wrap;}
+#setup .msg{margin-top:12px; font-size:.82rem; min-height:1.2em;}
+#setup .msg.err{color:var(--err);} #setup .msg.ok{color:var(--accent);}
+#setup .ver{margin-top:28px; padding-top:14px; border-top:1px solid var(--border);}
+
+#toastWrap{position:fixed; left:0; right:0; bottom:0; z-index:50; display:flex; flex-direction:column; align-items:center; gap:8px;
+  padding:0 16px 16px; pointer-events:none;}
+.toast{background:var(--fg); color:var(--bg); font-size:.82rem; font-weight:600; padding:10px 16px; border-radius:10px; box-shadow:var(--shadow);
+  max-width:420px; animation:toast-in .18s ease-out;}
+@keyframes toast-in{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top" id="head">
+    <div class="top-row">
+      <div>
+        <h1>Turni PV</h1>
+        <div class="subtitle" id="subtitle">Guardia notturna / festiva</div>
+      </div>
+      <div class="conn" id="conn"><span class="led"></span><span id="connText">…</span></div>
+      <button class="iconbtn" id="btnSettings" aria-label="Impostazioni">&#9881;</button>
+    </div>
+    <div class="whoami">
+      <span>Tu sei:</span>
+      <select id="whoami"></select>
+    </div>
+    <div class="tabs" role="tablist">
+      <div class="tab" id="tab-cal" role="tab" aria-selected="true">Calendario</div>
+      <div class="tab" id="tab-sum" role="tab" aria-selected="false">Riepilogo</div>
+      <div class="tab" id="tab-swap" role="tab" aria-selected="false">Cambi<span class="badge" id="swapBadge" hidden>0</span></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="banner upd" id="updBanner" hidden>
+      <span class="grow" id="updText"></span>
+      <button class="btn primary" id="btnUpdate">Aggiorna</button>
+    </div>
+    <div class="banner off" id="offBanner" hidden><span class="grow" id="offText"></span></div>
+
+    <div id="view-cal">
+      <div class="hero" id="hero"></div>
+      <div class="filterbar">
+        <div class="chiprow" id="chipRow"></div>
+        <div class="togglewrap">
+          <span>Mostra anche i turni proposti (non confermati)</span>
+          <div class="switch" id="toggleProposte" aria-pressed="true" role="switch" tabindex="0"></div>
+        </div>
+        <div class="togglewrap">
+          <span>Mostra anche i turni passati</span>
+          <div class="switch" id="togglePassati" aria-pressed="false" role="switch" tabindex="0"></div>
+        </div>
+      </div>
+      <div id="list"></div>
+    </div>
+
+    <div id="view-sum" hidden>
+      <div class="sum-card">
+        <h2 class="sec">Turni per persona</h2>
+        <div id="sumBars"></div>
+        <p class="note" style="margin-top:12px">Conta chi fa davvero il turno, cambi compresi. Proposte incluse.</p>
+      </div>
+      <div class="sum-card">
+        <h2 class="sec">Legenda</h2>
+        <p class="note">
+          <span class="tag festivo">festivita</span> giorno festivo &nbsp;&middot;&nbsp;
+          <span class="tag cambio">cambio</span> turno fatto da un collega al posto del titolare &nbsp;&middot;&nbsp;
+          <span class="tag proposta">proposta</span> turno non ancora confermato (sfondo arancio)
+        </p>
+      </div>
+    </div>
+
+    <div id="view-swap" hidden>
+      <div class="swap-card" id="swapStatusCard"></div>
+      <h2 class="sec" style="margin-top:4px;">Richieste aperte</h2>
+      <div id="swapOpenList"></div>
+      <h2 class="sec" style="margin-top:16px;">Storico</h2>
+      <div id="swapHistList"></div>
+    </div>
+  </main>
+</div>
+
+<div id="setup" hidden>
+  <div class="box">
+    <h2 id="setupTitle">Collega l'app</h2>
+    <p class="note" id="setupIntro">Inserisci l'indirizzo del server e il codice gruppo che ti ha dato l'amministratore.
+      Se hai ricevuto un <strong>link di configurazione</strong>, aprilo: compila tutto da solo.</p>
+    <label for="inServer">Indirizzo server</label>
+    <input id="inServer" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="es. 130.61.10.20:8787">
+    <label for="inCode">Codice gruppo</label>
+    <input id="inCode" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="codice">
+    <div class="row">
+      <button class="btn primary" id="btnSave">Salva e collega</button>
+      <button class="btn quiet" id="btnCloseSetup">Chiudi</button>
+    </div>
+    <div class="msg" id="setupMsg"></div>
+    <div class="ver" id="verBox">
+      <p class="note">Versione installata: <strong class="mono" id="verName"></strong></p>
+      <div class="row"><button class="btn" id="btnCheckUpd">Controlla aggiornamenti</button></div>
+      <div class="msg" id="updMsg"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toastWrap"></div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------------
+// Collegamento con l'app Android (window.Android) o, nel browser, finto.
+// ---------------------------------------------------------------------
+const native = window.Android || null;
+let cfg = native ? JSON.parse(native.getConfig()) : { server: "", code: "", me: "", versionName: "browser", versionCode: 0 };
+const pending = {};
+let seq = 0;
+
+function api(method, path, body){
+  return new Promise(resolve => {
+    if(!native){ resolve({status:0, data:{error:"Disponibile solo nell'app"}}); return; }
+    const id = "c" + (++seq);
+    pending[id] = resolve;
+    native.request(id, method, path, body ? JSON.stringify(body) : "");
+  });
+}
+
+window.__native = {
+  done(id, status, body){
+    const p = pending[id]; delete pending[id];
+    let data = null; try{ data = JSON.parse(body); }catch(e){}
+    if(p) p({status, data, raw: body});
+  },
+  update(info){ showUpdate(info); },
+  updateProgress(text, busy){
+    document.getElementById("updText").textContent = text;
+    document.getElementById("updMsg").textContent = text;
+    document.getElementById("btnUpdate").disabled = !!busy;
+    if(updateInfo) document.getElementById("updBanner").hidden = false;
+  },
+  toast(t){ showToast(t); },
+  resumed(){ refresh(); if(native) native.checkUpdate(); },
+  back(){
+    if(!document.getElementById("setup").hidden && cfgOk()){ closeSetup(); return true; }
+    if(currentTab !== "tab-cal"){ selectTab("tab-cal"); return true; }
+    return false;
+  }
+};
+
+// ---------------------------------------------------------------------
+// Utilita
+// ---------------------------------------------------------------------
+const WD = ["Lun","Mar","Mer","Gio","Ven","Sab","Dom"];
+const MONTHS_SHORT = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
+const BASE_COLORS = { Luigi:"var(--p-luigi)", Graziella:"var(--p-graziella)", Antonella:"var(--p-antonella)",
+  Annabella:"var(--p-annabella)", Silvana:"var(--p-silvana)", Vittoria:"var(--p-vittoria)" };
+const EXTRA_COLORS = ["#3b7d99","#8f5a3c","#5d7a2e","#9b4a5c","#4d5aa0","#7a6a2a"];
+function colorOf(name){
+  if(BASE_COLORS[name]) return BASE_COLORS[name];
+  let h = 0; for(const c of String(name)) h = (h*31 + c.charCodeAt(0)) >>> 0;
+  return EXTRA_COLORS[h % EXTRA_COLORS.length];
+}
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function parseD(s){ const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
+function wd(d){ return WD[(d.getDay()+6)%7]; }
+function fmtShort(d){ return d.getDate()+" "+MONTHS_SHORT[d.getMonth()]; }
+function ymdDash(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function addDays(d,n){ const r = new Date(d); r.setDate(r.getDate()+n); return r; }
+function personDot(name, extra){ return `<span class="dot" style="background:${colorOf(name)};${extra||""}"></span>`; }
+function cfgOk(){ return !!(cfg.server && cfg.code); }
+function showToast(text){
+  const el = document.createElement("div"); el.className = "toast"; el.textContent = text;
+  document.getElementById("toastWrap").appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+// ---------------------------------------------------------------------
+// Stato
+// ---------------------------------------------------------------------
+let state = null;           // ultima risposta di /api/state
+let rows = [];              // turni con date gia convertite
+let rowsById = {};
+let lastSync = null;
+let online = null;
+let me = cfg.me || null;
+let activePerson = "Tutti";
+let showProposte = true;
+let showPassati = false;
+let currentTab = "tab-cal";
+let updateInfo = null;
+const today = new Date(); today.setHours(0,0,0,0);
+
+try{
+  const cached = JSON.parse(localStorage.getItem("turnipv_state") || "null");
+  if(cached && cached.state){ setState(cached.state); lastSync = cached.at; }
+}catch(e){}
+
+function setState(s){
+  state = s;
+  rows = (s.turni || []).map((r,i) => ({...r, i, dd1: parseD(r.d1), dd2: parseD(r.d2)}));
+  rowsById = {}; rows.forEach(r => rowsById[r.d1] = r);
+}
+const overrides = () => (state && state.overrides) || {};
+const requests = () => (state && state.requests) || [];
+function effectiveCam(r){ const ov = overrides()[r.d1]; return ov ? ov.newHolder : r.cam; }
+function assignedPerson(r){ return effectiveCam(r) || r.tit; }
+function openRequestFor(id){ return requests().find(q => q.shift_id === id && q.status === "open"); }
+
+// ---------------------------------------------------------------------
+// Sincronizzazione col server
+// ---------------------------------------------------------------------
+let refreshing = false;
+async function refresh(){
+  if(!cfgOk()){ openSetup(true); return; }
+  if(refreshing) return;
+  refreshing = true;
+  try{
+    const prevIds = new Set(requests().map(q => q.id));
+    const r = await api("GET", "/api/state");
+    if(r.status === 200 && r.data){
+      const hadState = !!state;
+      setState(r.data);
+      lastSync = Date.now();
+      online = true;
+      try{ localStorage.setItem("turnipv_state", JSON.stringify({state: r.data, at: lastSync})); }catch(e){}
+      if(native) native.markSeen(r.raw);
+      if(hadState){
+        requests().filter(q => !prevIds.has(q.id) && q.status === "open" && q.from !== me)
+          .forEach(q => showToast(`Nuova richiesta: ${q.from} cede il turno del ${q.shift_label}`));
+      }
+    } else if(r.status === 401){
+      online = false;
+      openSetup(false, "Codice gruppo errato: controllalo.");
+    } else {
+      online = false;
+    }
+  } finally {
+    refreshing = false;
+    renderAll();
+  }
+}
+
+// ---------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------
+function renderConn(){
+  const c = document.getElementById("conn");
+  c.className = "conn " + (online ? "ok" : online === false ? "off" : "");
+  document.getElementById("connText").textContent = online ? "online" : online === false ? "offline" : "…";
+  const off = document.getElementById("offBanner");
+  if(online === false && cfgOk()){
+    const when = lastSync ? new Date(lastSync).toLocaleString("it-IT", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}) : null;
+    document.getElementById("offText").textContent = "Server non raggiungibile. " +
+      (when ? `Vedi i dati del ${when}: i cambi non sono disponibili finche non torna la connessione.` : "Nessun dato salvato.");
+    off.hidden = false;
+  } else off.hidden = true;
+  if(rows.length){
+    const a = rows[0].dd1, b = rows[rows.length-1].dd2;
+    document.getElementById("subtitle").textContent =
+      `Guardia notturna / festiva — ${MONTHS_SHORT[a.getMonth()]} ${a.getFullYear()} – ${MONTHS_SHORT[b.getMonth()]} ${b.getFullYear()}`;
+  }
+}
+
+function renderWhoami(){
+  const sel = document.getElementById("whoami");
+  const people = (state && state.persone) || [];
+  sel.innerHTML = `<option value="">—</option>` + people.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+  sel.value = me && people.includes(me) ? me : "";
+}
+
+function buildChips(){
+  const names = ["Tutti", ...((state && state.persone) || [])];
+  const row = document.getElementById("chipRow");
+  row.innerHTML = names.map(n => `<div class="chip" data-name="${esc(n)}" aria-pressed="${n===activePerson}">${n==="Tutti"?"":personDot(n)}${esc(n)}</div>`).join("");
+  row.querySelectorAll(".chip").forEach(el => el.addEventListener("click", () => { activePerson = el.dataset.name; renderCal(); }));
+}
+
+function tagsFor(r, full){
+  const cam = effectiveCam(r);
+  const t = [];
+  if(r.fest) t.push(`<span class="tag festivo">${esc(full ? r.fest : r.fest.split(";")[0].trim())}</span>`);
+  if(cam) t.push(`<span class="tag cambio">cambio: ${esc(cam)} al posto di ${esc(r.tit)}</span>`);
+  if(r.proposta) t.push(`<span class="tag proposta">proposta</span>`);
+  if(openRequestFor(r.d1)) t.push(`<span class="tag open-req">richiesta cambio aperta</span>`);
+  return t;
+}
+
+function renderHero(){
+  const hero = document.getElementById("hero");
+  if(!rows.length){ hero.innerHTML = `<div class="empty">${cfgOk() ? "Caricamento turni…" : "App non ancora collegata al server."}</div>`; return; }
+  const cur = rows.find(r => today >= r.dd1 && today <= r.dd2);
+  const next = cur || rows.find(r => r.dd1 > today) || rows[rows.length-1];
+  const who = assignedPerson(next);
+  let mine = "";
+  if(me){
+    const m = rows.find(r => r.dd2 >= today && assignedPerson(r) === me);
+    mine = `<div class="hero-mine">${m ? `Il tuo prossimo turno: <b class="mono">${fmtShort(m.dd1)} – ${fmtShort(m.dd2)}</b>${m.proposta ? " (proposta)" : ""}` : "Non hai turni in programma."}</div>`;
+  }
+  hero.innerHTML = `
+    <div class="hero-label">${cur ? "Turno in corso" : "Prossimo turno"}</div>
+    <div class="hero-main">
+      <div class="hero-dates mono">${fmtShort(next.dd1)} &ndash; ${fmtShort(next.dd2)}<small>${wd(next.dd1)}-${wd(next.dd2)} &middot; ${esc(next.mese)}</small></div>
+      <div class="hero-who"><div class="hero-name">${personDot(who,"margin-right:5px;")}${esc(who)}</div></div>
+    </div>
+    <div class="hero-tags">${tagsFor(next, false).join("")}</div>
+    <div class="card-actions" style="margin-top:10px;"><button class="btn quiet" data-cal="${next.d1}">Aggiungi al calendario</button></div>
+    ${mine}`;
+  hero.querySelectorAll("[data-cal]").forEach(b => b.addEventListener("click", onCalendar));
+}
+
+function renderList(){
+  const list = document.getElementById("list");
+  const filtered = rows.filter(r => {
+    if(!showProposte && r.proposta) return false;
+    if(!showPassati && r.dd2 < today) return false;
+    if(activePerson !== "Tutti" && assignedPerson(r) !== activePerson) return false;
+    return true;
+  });
+  if(!filtered.length){ list.innerHTML = `<div class="empty">${rows.length ? "Nessun turno trovato per questo filtro." : ""}</div>`; return; }
+  const canAct = online !== false;
+  let html = "", lastMese = null;
+  for(const r of filtered){
+    if(r.mese !== lastMese){ html += `<div class="month-head">${esc(r.mese)}</div>`; lastMese = r.mese; }
+    const isToday = today >= r.dd1 && today <= r.dd2;
+    const isPast = r.dd2 < today;
+    const who = assignedPerson(r);
+    const openReq = openRequestFor(r.d1);
+    const actions = [`<button class="btn quiet" data-cal="${r.d1}">Calendario</button>`];
+    if(me && canAct && !isPast){
+      if(!openReq && who === me) actions.push(`<button class="btn" data-action="request" data-id="${r.d1}">Chiedi il cambio</button>`);
+      if(openReq && openReq.from === me) actions.push(`<button class="btn quiet" data-action="cancel" data-id="${esc(openReq.id)}">Annulla richiesta</button>`);
+      if(openReq && openReq.from !== me) actions.push(`<button class="btn primary" data-action="accept" data-id="${esc(openReq.id)}">Prendi tu questo turno</button>`);
+    }
+    const sub = tagsFor(r, true);
+    html += `
+      <div class="card ${r.proposta?"is-proposta":""} ${isToday?"is-today":""} ${isPast?"is-past":""}" data-i="${r.i}">
+        <div class="date-block mono">${r.dd1.getDate()}-${r.dd2.getDate()}<span class="wd">${wd(r.dd1)}-${wd(r.dd2)}</span></div>
+        <div class="card-mid">
+          <div class="card-name">${personDot(who)}${esc(who)}</div>
+          ${sub.length ? `<div class="card-sub">${sub.join("")}</div>` : ""}
+          <div class="card-actions">${actions.join("")}</div>
+        </div>
+      </div>`;
+  }
+  list.innerHTML = html;
+  list.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onSwapAction));
+  list.querySelectorAll("[data-cal]").forEach(b => b.addEventListener("click", onCalendar));
+}
+
+function renderSummary(){
+  const names = (state && state.persone) || [];
+  const counts = Object.fromEntries(names.map(n => [n, 0]));
+  rows.forEach(r => { const p = assignedPerson(r); if(p in counts) counts[p]++; });
+  const max = Math.max(1, ...Object.values(counts));
+  document.getElementById("sumBars").innerHTML = names.map(n => `
+    <div class="sum-row">
+      <div class="sum-name">${personDot(n)}${esc(n)}</div>
+      <div class="sum-bar-track"><div class="sum-bar-fill" style="width:${counts[n]/max*100}%; background:${colorOf(n)}"></div></div>
+      <div class="sum-count mono">${counts[n]}</div>
+    </div>`).join("") || `<div class="empty">Nessun dato.</div>`;
+}
+
+function renderSwapTab(){
+  const openList = requests().filter(q => q.status === "open");
+  const histList = requests().filter(q => q.status !== "open").slice(0, 30);
+  const badge = document.getElementById("swapBadge");
+  const n = me ? openList.filter(q => q.from !== me).length : openList.length;
+  badge.hidden = n === 0; badge.textContent = n;
+  const canAct = online !== false;
+
+  document.getElementById("swapStatusCard").innerHTML = `<p class="note">${
+    !me ? "Scegli chi sei in alto (\"Tu sei\") per poter chiedere o accettare un cambio." :
+    !canAct ? "Server non raggiungibile: richieste e accettazioni riprendono appena torna la connessione." :
+    `Tocca <strong>"Chiedi il cambio"</strong> su un tuo turno, nel tab Calendario, per cederlo. Il primo collega che accetta se lo prende.`}</p>`;
+
+  document.getElementById("swapOpenList").innerHTML = openList.length ? openList.map(q => `
+    <div class="swap-card">
+      <div class="swap-top"><span class="swap-date mono">${esc(q.shift_label)}</span><span class="swap-status open">aperta</span></div>
+      <div class="swap-who"><b>${esc(q.from)}</b> cede il turno di ${esc(q.mese || "")}</div>
+      ${me && canAct && q.from !== me ? `<div class="card-actions"><button class="btn primary" data-action="accept" data-id="${esc(q.id)}">Prendi tu questo turno</button></div>` : ""}
+      ${me && canAct && q.from === me ? `<div class="card-actions"><button class="btn quiet" data-action="cancel" data-id="${esc(q.id)}">Annulla richiesta</button></div>` : ""}
+    </div>`).join("") : `<div class="empty">Nessuna richiesta aperta.</div>`;
+
+  document.getElementById("swapHistList").innerHTML = histList.length ? histList.map(q => `
+    <div class="swap-card">
+      <div class="swap-top"><span class="swap-date mono">${esc(q.shift_label)}</span><span class="swap-status ${esc(q.status)}">${q.status === "accepted" ? "accettata" : "annullata"}</span></div>
+      <div class="swap-who"><b>${esc(q.from)}</b>${q.status === "accepted" ? ` &rarr; <b>${esc(q.accepted_by)}</b>` : ""}</div>
+    </div>`).join("") : `<div class="empty">Ancora nessuno storico.</div>`;
+
+  document.getElementById("view-swap").querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onSwapAction));
+}
+
+function renderCal(){ buildChips(); renderHero(); renderList(); }
+function renderAll(){
+  renderConn(); renderWhoami(); renderCal(); renderSummary(); renderSwapTab();
+  document.documentElement.style.setProperty("--head-h", document.getElementById("head").offsetHeight + "px");
+}
+
+// ---------------------------------------------------------------------
+// Azioni
+// ---------------------------------------------------------------------
+async function onSwapAction(e){
+  const btn = e.currentTarget;
+  const action = btn.dataset.action, id = btn.dataset.id;
+  btn.disabled = true;
+  let r;
+  if(action === "request") r = await api("POST", "/api/requests", {shift_id: id, from: me});
+  else if(action === "cancel") r = await api("POST", `/api/requests/${encodeURIComponent(id)}/cancel`, {by: me});
+  else if(action === "accept") r = await api("POST", `/api/requests/${encodeURIComponent(id)}/accept`, {by: me});
+  if(r && r.status === 200){
+    showToast(action === "request" ? "Richiesta di cambio pubblicata." :
+              action === "cancel" ? "Richiesta annullata." : `Hai preso il turno del ${r.data.shift_label}.`);
+  } else {
+    showToast((r && r.data && r.data.error) || "Operazione non riuscita. Riprova.");
+  }
+  await refresh();
+}
+
+function onCalendar(e){
+  const r = rowsById[e.currentTarget.dataset.cal];
+  if(!r) return;
+  const who = assignedPerson(r);
+  const bits = [];
+  if(r.fest) bits.push(`Festivita: ${r.fest}`);
+  if(r.proposta) bits.push("Turno proposto, da confermare.");
+  const details = bits.join("\n") || "Turno di guardia notturna/festiva.";
+  if(native) native.addToCalendar(`Turno PV - ${who}`, r.d1, ymdDash(addDays(r.dd2, 1)), details);
+  else showToast("Disponibile nell'app");
+}
+
+document.getElementById("whoami").addEventListener("change", e => {
+  me = e.target.value || null;
+  if(native) native.setMe(me || "");
+  if(native && state) native.markSeen(JSON.stringify(state));
+  renderAll();
+});
+
+function bindSwitch(id, get, set){
+  const el = document.getElementById(id);
+  el.addEventListener("click", () => { set(!get()); el.setAttribute("aria-pressed", String(get())); renderList(); });
+  el.addEventListener("keydown", ev => { if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); el.click(); } });
+}
+bindSwitch("toggleProposte", () => showProposte, v => showProposte = v);
+bindSwitch("togglePassati", () => showPassati, v => showPassati = v);
+
+function selectTab(id){
+  currentTab = id;
+  ["tab-cal","tab-sum","tab-swap"].forEach(t => document.getElementById(t).setAttribute("aria-selected", String(t === id)));
+  document.getElementById("view-cal").hidden = id !== "tab-cal";
+  document.getElementById("view-sum").hidden = id !== "tab-sum";
+  document.getElementById("view-swap").hidden = id !== "tab-swap";
+  window.scrollTo(0, 0);
+}
+["tab-cal","tab-sum","tab-swap"].forEach(t => document.getElementById(t).addEventListener("click", () => selectTab(t)));
+
+// ---------------------------------------------------------------------
+// Impostazioni e aggiornamenti
+// ---------------------------------------------------------------------
+function openSetup(first, msg){
+  document.getElementById("setup").hidden = false;
+  document.getElementById("setupTitle").textContent = first ? "Collega l'app" : "Impostazioni";
+  document.getElementById("btnCloseSetup").hidden = !cfgOk();
+  document.getElementById("inServer").value = cfg.server || "";
+  document.getElementById("inCode").value = cfg.code || "";
+  document.getElementById("verName").textContent = cfg.versionName || "";
+  const m = document.getElementById("setupMsg");
+  m.textContent = msg || ""; m.className = "msg" + (msg ? " err" : "");
+}
+function closeSetup(){ document.getElementById("setup").hidden = true; }
+document.getElementById("btnSettings").addEventListener("click", () => openSetup(false));
+document.getElementById("btnCloseSetup").addEventListener("click", closeSetup);
+document.getElementById("btnSave").addEventListener("click", async () => {
+  const server = document.getElementById("inServer").value.trim();
+  const code = document.getElementById("inCode").value.trim();
+  const m = document.getElementById("setupMsg");
+  if(!server || !code){ m.textContent = "Compila entrambi i campi."; m.className = "msg err"; return; }
+  if(!native){ m.textContent = "Disponibile solo nell'app."; m.className = "msg err"; return; }
+  native.saveConfig(server, code);
+  cfg = JSON.parse(native.getConfig());
+  m.textContent = "Collegamento…"; m.className = "msg";
+  const r = await api("GET", "/api/state");
+  if(r.status === 200){
+    m.textContent = "Collegato."; m.className = "msg ok";
+    closeSetup(); await refresh(); native.checkUpdate();
+  } else {
+    m.textContent = r.status === 401 ? "Codice gruppo errato." : "Server non raggiungibile: controlla l'indirizzo (e la porta).";
+    m.className = "msg err";
+  }
+});
+document.getElementById("btnCheckUpd").addEventListener("click", () => {
+  document.getElementById("updMsg").textContent = "Controllo…";
+  if(native) native.checkUpdate();
+});
+function showUpdate(info){
+  updateInfo = info;
+  const banner = document.getElementById("updBanner");
+  if(info){
+    document.getElementById("updText").textContent = `Nuova versione ${info.versionName} disponibile.` + (info.notes ? " " + info.notes : "");
+    document.getElementById("updMsg").textContent = `Disponibile la versione ${info.versionName}.`;
+    document.getElementById("btnUpdate").disabled = false;
+    banner.hidden = false;
+  } else {
+    banner.hidden = true;
+    document.getElementById("updMsg").textContent = "Hai l'ultima versione.";
+  }
+}
+document.getElementById("btnUpdate").addEventListener("click", () => {
+  document.getElementById("btnUpdate").disabled = true;
+  if(native) native.installUpdate();
+});
+
+// ---------------------------------------------------------------------
+// Avvio
+// ---------------------------------------------------------------------
+renderAll();
+refresh().then(() => {
+  const el = document.querySelector(".card.is-today") || document.querySelector(".card:not(.is-past)");
+  if(el) el.scrollIntoView({block: "center"});
+});
+if(native && cfgOk()) native.checkUpdate();
+setInterval(() => { if(document.visibilityState === "visible") refresh(); }, 20000);
+</script>
+</body>
+</html>

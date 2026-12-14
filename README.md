@@ -20,3 +20,6 @@ Attenzione: se dimentichi la password principale i dati non sono recuperabili.
 La cartella [`custode-kdx/`](custode-kdx/) contiene una versione di **KeePassDX 4.5.8** con nome e icona propri,
 compilata da GitHub Actions ("Build Custode") a partire dal codice sorgente. Licenza GPL-3, vedi `custode-kdx/NOTICE.md`.
 Formato database: KeePass (KDBX), compatibile con KeePassXC, KeePassDX e altri.
+
+## Turni PV
+La cartella [`turni-pv/`](turni-pv/) contiene l'app Android dei turni con il servizio per la VM Oracle. Vedi `turni-pv/README.md`.
