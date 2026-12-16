@@ -81,6 +81,8 @@ Il server Cloudflare calcola i turni da solo, senza fine:
 - i turni si assegnano **a rotazione** nell'ordine della sequenza (dal 19 dic 2026: Annabella, Silvana, Luigi,
   Graziella, Antonella).
 
+Alle impostazioni dell'app si entra solo con il **codice impostazioni**, il Secret `TURNI_ADMIN_CODE`
+(4-64 caratteri, diverso dal codice gruppo); senza quel Secret le impostazioni restano bloccate.
 La sequenza si cambia dall'app (**Impostazioni → Sequenza dei turni**): vale dal turno scelto in poi, e quel turno
 tocca al primo della lista. I turni passati restano quelli salvati. Ogni richiesta di cambio richiede un commento.
 Il server Python per la VM (`server/`) non ha queste funzioni: è la versione precedente.

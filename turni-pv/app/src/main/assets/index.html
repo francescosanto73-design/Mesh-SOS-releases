@@ -146,6 +146,7 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
 #dlg .box{background:var(--surface); color:var(--fg); border-radius:14px; padding:18px; width:100%; max-width:460px; box-shadow:var(--shadow);}
 #dlg h3{margin:0 0 6px; font-size:1rem;}
 #dlg textarea{width:100%; min-height:90px; font:500 .92rem var(--sans); padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--fg); margin-top:10px; resize:vertical;}
+#dlg input{width:100%; font:500 1rem var(--sans); padding:11px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--fg); margin-top:10px;}
 #dlg .row{display:flex; gap:8px; justify-content:flex-end; margin-top:12px;}
 #dlg .msg{font-size:.8rem; color:var(--err); min-height:1.1em; margin-top:6px;}
 .count{font-size:.7rem; color:var(--fg-muted); text-align:right;}
@@ -274,6 +275,7 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
     <h3 id="dlgTitle"></h3>
     <p class="note" id="dlgText"></p>
     <textarea id="dlgInput" maxlength="300" hidden></textarea>
+    <input id="dlgPass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>
     <div class="count" id="dlgCount" hidden></div>
     <div class="msg" id="dlgMsg"></div>
     <div class="row"><button class="btn quiet" id="dlgNo">Annulla</button><button class="btn primary" id="dlgOk">Conferma</button></div>
@@ -365,6 +367,7 @@ let activePerson = "Tutti";
 let fino = null;             // fin dove caricare i turni (null = default del server)
 let sumYear = new Date().getFullYear();
 let rotDraft = null;        // sequenza in modifica nelle impostazioni
+let adminCode = null;       // codice impostazioni, solo finche le impostazioni restano aperte
 let showPassati = false;
 let currentTab = "tab-cal";
 let updateInfo = null;
@@ -642,7 +645,8 @@ document.getElementById("btnMore").addEventListener("click", async () => {
 function ask(title, text, opts){
   opts = opts || {};
   const dlg = document.getElementById("dlg"), inp = document.getElementById("dlgInput"), msg = document.getElementById("dlgMsg");
-  const cnt = document.getElementById("dlgCount");
+  const cnt = document.getElementById("dlgCount"), pass = document.getElementById("dlgPass");
+  pass.hidden = !opts.password; pass.value = "";
   document.getElementById("dlgTitle").textContent = title;
   document.getElementById("dlgText").textContent = text;
   document.getElementById("dlgOk").textContent = opts.ok || "Conferma";
@@ -651,10 +655,12 @@ function ask(title, text, opts){
   inp.oninput = upd;
   dlg.hidden = false;
   if(opts.input) setTimeout(() => inp.focus(), 50);
+  if(opts.password){ setTimeout(() => pass.focus(), 50); pass.onkeydown = ev => { if(ev.key === "Enter") document.getElementById("dlgOk").click(); }; }
   return new Promise(resolve => {
     const close = v => { dlg.hidden = true; resolve(v); };
     document.getElementById("dlgNo").onclick = () => close(null);
     document.getElementById("dlgOk").onclick = () => {
+      if(opts.password){ const v = pass.value.trim(); if(!v){ msg.textContent = "Scrivi il codice."; pass.focus(); return; } return close(v); }
       if(!opts.input) return close(true);
       const v = inp.value.trim();
       if(!v){ msg.textContent = "Il commento e obbligatorio."; inp.focus(); return; }
@@ -695,7 +701,7 @@ function openSetup(first, msg){
 function openRotEditor(){
   const box = document.getElementById("rotBox");
   const segs = (state && state.rotazione) || [];
-  box.hidden = !(cfgOk() && segs.length);
+  box.hidden = !(cfgOk() && segs.length && adminCode);
   if(box.hidden) return;
   rotDraft = [...segs[segs.length-1].ordine];
   const oggi = state.oggi || ymdDash(today);
@@ -744,13 +750,20 @@ document.getElementById("btnRotSave").addEventListener("click", async () => {
     `Dal turno del ${opt.text.split(" (")[0]} l'ordine sara: ${rotDraft.join(", ")}. Vale per tutti, da quel turno in poi.`, {ok: "Salva"});
   if(!okk) return;
   m.textContent = "Salvataggio…"; m.className = "msg";
-  const r = await api("POST", "/api/rotazione", {dal: sel.value, ordine: rotDraft, by: me});
+  const r = await api("POST", "/api/rotazione", {dal: sel.value, ordine: rotDraft, by: me, admin: adminCode});
   if(r.status === 200){ m.textContent = "Sequenza salvata."; m.className = "msg ok"; await refresh(); openRotEditor();
     document.getElementById("rotMsg").textContent = "Sequenza salvata."; document.getElementById("rotMsg").className = "msg ok"; }
   else { m.textContent = (r.data && r.data.error) || "Salvataggio non riuscito."; m.className = "msg err"; }
 });
-function closeSetup(){ document.getElementById("setup").hidden = true; }
-document.getElementById("btnSettings").addEventListener("click", () => openSetup(false));
+function closeSetup(){ document.getElementById("setup").hidden = true; adminCode = null; }
+document.getElementById("btnSettings").addEventListener("click", async () => {
+  if(!cfgOk()){ openSetup(true); return; }
+  const code = await ask("Impostazioni", "Inserisci il codice delle impostazioni.", {password: true, ok: "Entra"});
+  if(code === null) return;
+  const r = await api("POST", "/api/admin", {admin: code});
+  if(r.status === 200){ adminCode = code; openSetup(false); }
+  else showToast(r.status === 0 ? "Server non raggiungibile." : ((r.data && r.data.error) || "Codice errato."));
+});
 document.getElementById("btnCloseSetup").addEventListener("click", closeSetup);
 document.getElementById("btnSave").addEventListener("click", async () => {
   const server = document.getElementById("inServer").value.trim();

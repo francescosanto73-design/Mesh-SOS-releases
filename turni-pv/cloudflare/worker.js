@@ -5,12 +5,15 @@
 //   POST /api/requests                      -> chiede il cambio di un turno (commento obbligatorio)
 //   POST /api/requests/<id>/cancel          -> annulla la propria richiesta
 //   POST /api/requests/<id>/accept          -> prende il turno (atomico: vince il primo)
-//   POST /api/rotazione                     -> nuova sequenza dei turni, da una data in poi
+//   POST /api/admin                         -> verifica il codice impostazioni
+//   POST /api/rotazione                     -> nuova sequenza dei turni, da una data in poi (codice impostazioni)
 //   GET  /app/version.json, /app/<nome>.apk -> aggiornamenti dell'app, dal branch turni-pv-dist
 //
 // Calendario perpetuo: i turni passati restano quelli salvati (tabella turni); dalla prima
 // sequenza in poi (tabella rotazione) sono calcolati con la regola di calendario.js.
 // Il codice gruppo va nell'header X-Turni-Code e sta nel secret TURNI_CODE del Worker.
+// Le impostazioni (sequenza) richiedono anche il codice impostazioni, campo "admin" del corpo,
+// che sta nel secret TURNI_ADMIN_CODE.
 
 import { turniAssegnati, turnoGenerato, toDate, ymd, addDays } from "./calendario.js";
 
@@ -46,6 +49,15 @@ async function authorized(req, env) {
   const ok = code !== "" && sameText(req.headers.get("X-Turni-Code") || "", code);
   if (!ok) await new Promise((r) => setTimeout(r, 1000)); // rallenta chi prova a indovinare
   return ok;
+}
+
+async function checkAdmin(env, body) {
+  const code = env.TURNI_ADMIN_CODE || "";
+  if (!code) throw new ApiError(403, "Codice impostazioni non configurato sul server");
+  if (!sameText(String(body.admin ?? ""), code)) {
+    await new Promise((r) => setTimeout(r, 1500));
+    throw new ApiError(403, "Codice impostazioni errato");
+  }
 }
 
 function newId() {
@@ -264,7 +276,8 @@ export default {
         if (!(await authorized(req, env))) return json(401, { error: "Codice gruppo errato" });
         const body = await readBody(req);
         if (path === "/api/requests") return json(200, await createRequest(env.DB, body));
-        if (path === "/api/rotazione") return json(200, await setRotazione(env.DB, body));
+        if (path === "/api/admin") { await checkAdmin(env, body); return json(200, { ok: true }); }
+        if (path === "/api/rotazione") { await checkAdmin(env, body); return json(200, await setRotazione(env.DB, body)); }
         const m = path.match(/^\/api\/requests\/([A-Za-z0-9_-]{1,64})\/(cancel|accept)$/);
         if (m) return json(200, await (m[2] === "cancel" ? cancelRequest : acceptRequest)(env.DB, m[1], body));
         return json(404, { error: "Non trovato" });
