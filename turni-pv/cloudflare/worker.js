@@ -429,6 +429,42 @@ async function serveUpdate(name, url) {
   });
 }
 
+/** Pagina del link di invito: /invito#<codice gruppo>. Il codice sta dopo "#", quindi non arriva mai al server:
+ *  lo legge solo il telefono, per comporre il link turnipv://config che collega l'app. */
+const INVITO = `<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Turni PV - invito</title>
+<style>
+body{margin:0;background:#f4f1ec;color:#211f1a;font:16px/1.5 system-ui,-apple-system,Roboto,sans-serif;padding:24px 18px}
+.box{max-width:460px;margin:0 auto}
+h1{font-family:ui-monospace,"Roboto Mono",monospace;font-size:1.4rem;margin:0 0 4px}
+.sub{color:#6b6459;font-size:.9rem;margin:0 0 22px}
+.step{background:#fff;border:1px solid #ddd6c8;border-radius:14px;padding:16px;margin-bottom:12px}
+.n{display:inline-flex;width:26px;height:26px;border-radius:50%;background:#1f6f5c;color:#fff;font-weight:700;align-items:center;justify-content:center;margin-right:8px}
+.step b{font-size:1rem}
+.step p{color:#6b6459;font-size:.86rem;margin:8px 0 12px}
+a.btn{display:block;text-align:center;text-decoration:none;font-weight:700;padding:13px;border-radius:10px;background:#1f6f5c;color:#fff}
+a.btn.sec{background:#eae5db;color:#211f1a;border:1px solid #ddd6c8}
+.err{background:#f6dcd8;color:#a3362b;border-radius:12px;padding:14px}
+</style></head><body><div class="box">
+<h1>Turni PV</h1><p class="sub">Calendario dei turni di famiglia</p>
+<div id="ok" hidden>
+<div class="step"><span class="n">1</span><b>Scarica l'app</b>
+<p>Se l'hai gia installata salta questo passo. Se il telefono lo chiede, consenti l'installazione da questa fonte.</p>
+<a class="btn sec" href="/app/turni-pv.apk">Scarica Turni PV</a></div>
+<div class="step"><span class="n">2</span><b>Collega l'app</b>
+<p>Tocca qui dopo averla installata: indirizzo e codice gruppo si compilano da soli.</p>
+<a class="btn" id="link" href="#">Collega l'app</a></div>
+</div>
+<div class="err" id="ko" hidden>Il link non e completo: chiedi di nuovo il link di invito a chi te l'ha mandato.</div>
+</div><script>
+var c = decodeURIComponent(location.hash.slice(1) || "");
+if (c) {
+  document.getElementById("ok").hidden = false;
+  document.getElementById("link").href = "turnipv://config?server=" + encodeURIComponent(location.origin) + "&code=" + encodeURIComponent(c);
+} else document.getElementById("ko").hidden = false;
+</script></body></html>`;
+
 export default {
   async fetch(req, env, ctx) {
     const res = await route(req, env);
@@ -450,6 +486,10 @@ async function route(req, env) {
           return json(200, await getState(env.DB, url));
         }
         if (path.startsWith("/app/")) return await serveUpdate(path.slice(5), url);
+        if (path === "/invito") {
+          return new Response(INVITO, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" } });
+        }
         return json(404, { error: "Non trovato" });
       }
       if (req.method === "POST") {
