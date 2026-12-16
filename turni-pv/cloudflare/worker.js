@@ -245,8 +245,16 @@ async function setRotazione(db, body) {
 
 // ------------------------------------------------------------------ aggiornamenti dell'app
 
-async function serveUpdate(name) {
+async function serveUpdate(name, url) {
   if (!SAFE_FILE.test(name)) return json(404, { error: "Non trovato" });
+  if (name === "turni-pv.apk") {
+    // Indirizzo fisso per la prima installazione: rimanda all'ultima versione pubblicata.
+    // I file con il numero di versione non cambiano mai, quindi la cache lunga vale solo per loro.
+    const v = await fetch(DIST + "version.json", { cf: { cacheTtl: 60, cacheEverything: true } });
+    const apk = v.ok ? (await v.json().catch(() => ({}))).apk : null;
+    if (!apk || !SAFE_FILE.test(apk) || apk === name) return json(404, { error: "Non trovato" });
+    return Response.redirect(new URL("/app/" + apk, url).toString(), 302);
+  }
   const isJson = name.endsWith(".json");
   const up = await fetch(DIST + name, { cf: { cacheTtl: isJson ? 60 : 86400, cacheEverything: true } });
   if (!up.ok) return json(404, { error: "Non trovato" });
@@ -268,7 +276,7 @@ export default {
           if (!(await authorized(req, env))) return json(401, { error: "Codice gruppo errato" });
           return json(200, await getState(env.DB, url));
         }
-        if (path.startsWith("/app/")) return await serveUpdate(path.slice(5));
+        if (path.startsWith("/app/")) return await serveUpdate(path.slice(5), url);
         return json(404, { error: "Non trovato" });
       }
       if (req.method === "POST") {
