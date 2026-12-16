@@ -122,10 +122,12 @@ main{padding-bottom:48px;}
 .sum-bar-track{display:flex;}
 .sum-bar-fill.todo{opacity:.3; border-radius:0 5px 5px 0;}
 .sum-bar-fill.done{border-radius:5px 0 0 5px;}
-.sum-count{font-family:var(--mono); font-weight:700; font-size:.82rem; width:46px; text-align:right; flex:0 0 auto;}
+.sum-count{font-family:var(--mono); font-weight:700; font-size:.82rem; width:52px; text-align:center; flex:0 0 auto;}
 .sum-count.todo{color:var(--fg-muted); font-weight:600;}
-.sum-head{display:flex; justify-content:flex-end; gap:0; font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; color:var(--fg-muted); margin:-4px 0 8px;}
-.sum-head span{width:46px; text-align:right; white-space:nowrap;}
+.sum-head{display:flex; justify-content:flex-end; gap:10px; font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; color:var(--fg-muted); margin:-4px 0 8px;}
+.sum-head span{width:52px; text-align:center; white-space:nowrap; line-height:1.2;}
+.legenda{display:grid; grid-template-columns:auto 1fr; gap:10px 12px; align-items:center; font-size:.8rem; color:var(--fg-muted);}
+.legenda .tag{justify-self:start;}
 .sum-total{border-top:1px solid var(--border); padding-top:10px; margin-top:4px;}
 .note{font-size:.78rem; color:var(--fg-muted); line-height:1.5; margin:0;}
 .note strong{color:var(--fg);}
@@ -293,13 +295,15 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       </div>
       <div class="sum-card">
         <h2 class="sec">Legenda</h2>
-        <p class="note">
-          <span class="tag festivo">festivita</span> giorno festivo &nbsp;&middot;&nbsp;
-          <span class="tag cambio">cambio</span> turno fatto da un altro al posto di chi era in sequenza &nbsp;&middot;&nbsp;
-          <span class="tag open-req">richiesta cambio aperta</span> qualcuno cerca chi lo sostituisca &nbsp;&middot;&nbsp;
-          <span class="tag infra">infrasettimanale</span> turno in un giorno feriale, aggiunto dalle impostazioni &nbsp;&middot;&nbsp;
-          <span class="tag libero">libero</span> nessuno l'ha ancora preso
-        </p>
+        <div class="legenda">
+          <span class="tag oggi">in corso</span><span>il turno di oggi</span>
+          <span class="tag festivo">Natale</span><span>giorno festivo (col suo nome)</span>
+          <span class="tag cambio">cambio</span><span>lo fa un altro al posto di chi era in sequenza</span>
+          <span class="tag open-req">richiesta cambio aperta</span><span>si cerca chi lo sostituisca</span>
+          <span class="tag infra">infrasettimanale</span><span>notte feriale aggiunta dall'amministratore</span>
+          <span class="tag infra">aggiunto</span><span>notte in più proposta da qualcuno e approvata</span>
+          <span class="tag libero">libero</span><span>nessuno l'ha ancora preso</span>
+        </div>
       </div>
     </div>
 
@@ -701,7 +705,7 @@ function renderSummary(){
   const max = Math.max(1, ...all.map(tot));
   const sd = Object.values(done).reduce((a, b) => a + b, 0), st = Object.values(todo).reduce((a, b) => a + b, 0);
   document.getElementById("sumBars").innerHTML = all.length ? `
-    <div class="sum-head"><span>fatti</span><span>da fare</span></div>` + all.map(n => `
+    <div class="sum-head"><span>fatti</span><span>da<br>fare</span></div>` + all.map(n => `
     <div class="sum-row">
       <div class="sum-name">${n === "Liberi" ? "" : personDot(n)}${n === "Liberi" ? "<i>Liberi</i>" : esc(n)}</div>
       <div class="sum-bar-track">
