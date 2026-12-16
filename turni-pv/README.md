@@ -68,8 +68,10 @@ con la stessa API: nell'app basta mettere come server `https://turni-pv.<tuo-nom
 4. **Actions → "Turni PV - pubblica su Cloudflare" → Run workflow.** Crea il database, carica i turni
    iniziali (solo se vuoto) e pubblica il Worker. L'indirizzo è in Workers e Pages → turni-pv.
 
-Gli aggiornamenti dell'app arrivano dal branch `turni-pv-dist` (servono `TURNI_KEYSTORE_B64` e
-`TURNI_KEYSTORE_PASSWORD`, vedi `server/crea_chiave.sh`).
+Gli aggiornamenti dell'app arrivano dal branch `turni-pv-dist`. La chiave di firma fissa si crea da sola
+alla prima compilazione su main e resta nel database D1 privato (tabella `firma`, mai letta dal Worker);
+in alternativa si possono usare i Secrets `TURNI_KEYSTORE_B64` e `TURNI_KEYSTORE_PASSWORD` (`server/crea_chiave.sh`).
+Prima installazione sui telefoni: `https://turni-pv.<tuo-nome>.workers.dev/app/turni-pv.apk`.
 
 ## 3. Versioni dell'app
 
