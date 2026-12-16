@@ -139,6 +139,25 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
 #setup .msg.err{color:var(--err);} #setup .msg.ok{color:var(--accent);}
 #setup .ver{margin-top:28px; padding-top:14px; border-top:1px solid var(--border);}
 
+.req-note{font-size:.78rem; color:var(--fg); margin-top:6px; padding:6px 9px; border-left:3px solid var(--warn); background:var(--surface-2); border-radius:6px; overflow-wrap:anywhere;}
+.more{display:block; margin:6px auto 20px;}
+.yearrow{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;}
+#dlg{position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.45); display:flex; align-items:flex-end; justify-content:center; padding:16px;}
+#dlg .box{background:var(--surface); color:var(--fg); border-radius:14px; padding:18px; width:100%; max-width:460px; box-shadow:var(--shadow);}
+#dlg h3{margin:0 0 6px; font-size:1rem;}
+#dlg textarea{width:100%; min-height:90px; font:500 .92rem var(--sans); padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--fg); margin-top:10px; resize:vertical;}
+#dlg .row{display:flex; gap:8px; justify-content:flex-end; margin-top:12px;}
+#dlg .msg{font-size:.8rem; color:var(--err); min-height:1.1em; margin-top:6px;}
+.count{font-size:.7rem; color:var(--fg-muted); text-align:right;}
+#rotBox{margin-top:28px; padding-top:14px; border-top:1px solid var(--border);}
+#rotBox h3{font-size:.95rem; margin:0 0 6px;}
+.rot-item{display:flex; align-items:center; gap:6px; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:6px 8px; margin-bottom:6px;}
+.rot-item .n{font-weight:700; width:22px; color:var(--fg-muted); font-family:var(--mono);}
+.rot-item .nm{flex:1; font-weight:600;}
+.rot-item .btn{padding:5px 9px;}
+#rotAdd{display:flex; gap:6px; margin-top:8px;}
+#rotAdd input{flex:1;}
+#setup select{width:100%; font:500 .92rem var(--sans); padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--fg);}
 #toastWrap{position:fixed; left:0; right:0; bottom:0; z-index:50; display:flex; flex-direction:column; align-items:center; gap:8px;
   padding:0 16px 16px; pointer-events:none;}
 .toast{background:var(--fg); color:var(--bg); font-size:.82rem; font-weight:600; padding:10px 16px; border-radius:10px; box-shadow:var(--shadow);
@@ -180,29 +199,27 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
       <div class="filterbar">
         <div class="chiprow" id="chipRow"></div>
         <div class="togglewrap">
-          <span>Mostra anche i turni proposti (non confermati)</span>
-          <div class="switch" id="toggleProposte" aria-pressed="true" role="switch" tabindex="0"></div>
-        </div>
-        <div class="togglewrap">
           <span>Mostra anche i turni passati</span>
           <div class="switch" id="togglePassati" aria-pressed="false" role="switch" tabindex="0"></div>
         </div>
       </div>
       <div id="list"></div>
+      <button class="btn more" id="btnMore" hidden>Mostra altri 12 mesi</button>
     </div>
 
     <div id="view-sum" hidden>
       <div class="sum-card">
         <h2 class="sec">Turni per persona</h2>
+        <div class="yearrow" id="sumYears"></div>
         <div id="sumBars"></div>
-        <p class="note" style="margin-top:12px">Conta chi fa davvero il turno, cambi compresi. Proposte incluse.</p>
+        <p class="note" style="margin-top:12px">Conta chi fa davvero il turno nell'anno scelto, cambi compresi.</p>
       </div>
       <div class="sum-card">
         <h2 class="sec">Legenda</h2>
         <p class="note">
           <span class="tag festivo">festivita</span> giorno festivo &nbsp;&middot;&nbsp;
-          <span class="tag cambio">cambio</span> turno fatto da un collega al posto del titolare &nbsp;&middot;&nbsp;
-          <span class="tag proposta">proposta</span> turno non ancora confermato (sfondo arancio)
+          <span class="tag cambio">cambio</span> turno fatto da un altro al posto di chi era in sequenza &nbsp;&middot;&nbsp;
+          <span class="tag open-req">richiesta cambio aperta</span> qualcuno cerca chi lo sostituisca
         </p>
       </div>
     </div>
@@ -231,11 +248,35 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
       <button class="btn quiet" id="btnCloseSetup">Chiudi</button>
     </div>
     <div class="msg" id="setupMsg"></div>
+    <div id="rotBox" hidden>
+      <h3>Sequenza dei turni</h3>
+      <p class="note">I turni si ripetono in quest'ordine, senza fine. Puoi cambiare l'ordine o le persone:
+        la nuova sequenza vale dal turno che scegli in poi, e quel turno tocca al <strong>primo</strong> della lista.
+        I turni precedenti e i cambi gia accettati restano come sono.</p>
+      <div id="rotList" style="margin-top:10px"></div>
+      <div id="rotAdd"><input id="rotNew" placeholder="Aggiungi una persona" autocapitalize="words"><button class="btn" id="btnRotAdd">Aggiungi</button></div>
+      <label for="rotDal">A partire dal turno del</label>
+      <select id="rotDal"></select>
+      <p class="note" id="rotPreview" style="margin-top:8px"></p>
+      <div class="row"><button class="btn primary" id="btnRotSave">Salva sequenza</button></div>
+      <div class="msg" id="rotMsg"></div>
+    </div>
     <div class="ver" id="verBox">
       <p class="note">Versione installata: <strong class="mono" id="verName"></strong></p>
       <div class="row"><button class="btn" id="btnCheckUpd">Controlla aggiornamenti</button></div>
       <div class="msg" id="updMsg"></div>
     </div>
+  </div>
+</div>
+
+<div id="dlg" hidden>
+  <div class="box">
+    <h3 id="dlgTitle"></h3>
+    <p class="note" id="dlgText"></p>
+    <textarea id="dlgInput" maxlength="300" hidden></textarea>
+    <div class="count" id="dlgCount" hidden></div>
+    <div class="msg" id="dlgMsg"></div>
+    <div class="row"><button class="btn quiet" id="dlgNo">Annulla</button><button class="btn primary" id="dlgOk">Conferma</button></div>
   </div>
 </div>
 
@@ -276,6 +317,7 @@ window.__native = {
   toast(t){ showToast(t); },
   resumed(){ refresh(); if(native) native.checkUpdate(); },
   back(){
+    if(!document.getElementById("dlg").hidden){ document.getElementById("dlgNo").click(); return true; }
     if(!document.getElementById("setup").hidden && cfgOk()){ closeSetup(); return true; }
     if(currentTab !== "tab-cal"){ selectTab("tab-cal"); return true; }
     return false;
@@ -320,7 +362,9 @@ let lastSync = null;
 let online = null;
 let me = cfg.me || null;
 let activePerson = "Tutti";
-let showProposte = true;
+let fino = null;             // fin dove caricare i turni (null = default del server)
+let sumYear = new Date().getFullYear();
+let rotDraft = null;        // sequenza in modifica nelle impostazioni
 let showPassati = false;
 let currentTab = "tab-cal";
 let updateInfo = null;
@@ -352,7 +396,7 @@ async function refresh(){
   refreshing = true;
   try{
     const prevIds = new Set(requests().map(q => q.id));
-    const r = await api("GET", "/api/state");
+    const r = await api("GET", "/api/state" + (fino ? "?fino=" + fino : ""));
     if(r.status === 200 && r.data){
       const hadState = !!state;
       setState(r.data);
@@ -362,7 +406,7 @@ async function refresh(){
       if(native) native.markSeen(r.raw);
       if(hadState){
         requests().filter(q => !prevIds.has(q.id) && q.status === "open" && q.from !== me)
-          .forEach(q => showToast(`Nuova richiesta: ${q.from} cede il turno del ${q.shift_label}`));
+          .forEach(q => showToast(`Nuova richiesta: ${q.from} cede il turno del ${q.shift_label}` + (q.nota ? ` — "${q.nota}"` : "")));
       }
     } else if(r.status === 401){
       online = false;
@@ -390,11 +434,7 @@ function renderConn(){
       (when ? `Vedi i dati del ${when}: i cambi non sono disponibili finche non torna la connessione.` : "Nessun dato salvato.");
     off.hidden = false;
   } else off.hidden = true;
-  if(rows.length){
-    const a = rows[0].dd1, b = rows[rows.length-1].dd2;
-    document.getElementById("subtitle").textContent =
-      `Guardia notturna / festiva — ${MONTHS_SHORT[a.getMonth()]} ${a.getFullYear()} – ${MONTHS_SHORT[b.getMonth()]} ${b.getFullYear()}`;
-  }
+  document.getElementById("subtitle").textContent = "Guardia notturna / festiva — calendario perpetuo";
 }
 
 function renderWhoami(){
@@ -416,7 +456,6 @@ function tagsFor(r, full){
   const t = [];
   if(r.fest) t.push(`<span class="tag festivo">${esc(full ? r.fest : r.fest.split(";")[0].trim())}</span>`);
   if(cam) t.push(`<span class="tag cambio">cambio: ${esc(cam)} al posto di ${esc(r.tit)}</span>`);
-  if(r.proposta) t.push(`<span class="tag proposta">proposta</span>`);
   if(openRequestFor(r.d1)) t.push(`<span class="tag open-req">richiesta cambio aperta</span>`);
   return t;
 }
@@ -430,7 +469,7 @@ function renderHero(){
   let mine = "";
   if(me){
     const m = rows.find(r => r.dd2 >= today && assignedPerson(r) === me);
-    mine = `<div class="hero-mine">${m ? `Il tuo prossimo turno: <b class="mono">${fmtShort(m.dd1)} – ${fmtShort(m.dd2)}</b>${m.proposta ? " (proposta)" : ""}` : "Non hai turni in programma."}</div>`;
+    mine = `<div class="hero-mine">${m ? `Il tuo prossimo turno: <b class="mono">${fmtShort(m.dd1)} – ${fmtShort(m.dd2)}</b>` : "Non hai turni in programma."}</div>`;
   }
   hero.innerHTML = `
     <div class="hero-label">${cur ? "Turno in corso" : "Prossimo turno"}</div>
@@ -447,7 +486,6 @@ function renderHero(){
 function renderList(){
   const list = document.getElementById("list");
   const filtered = rows.filter(r => {
-    if(!showProposte && r.proposta) return false;
     if(!showPassati && r.dd2 < today) return false;
     if(activePerson !== "Tutti" && assignedPerson(r) !== activePerson) return false;
     return true;
@@ -469,24 +507,31 @@ function renderList(){
     }
     const sub = tagsFor(r, true);
     html += `
-      <div class="card ${r.proposta?"is-proposta":""} ${isToday?"is-today":""} ${isPast?"is-past":""}" data-i="${r.i}">
+      <div class="card ${isToday?"is-today":""} ${isPast?"is-past":""}" data-i="${r.i}">
         <div class="date-block mono">${r.dd1.getDate()}-${r.dd2.getDate()}<span class="mo">${monthsOf(r)}</span><span class="wd">${wd(r.dd1)}-${wd(r.dd2)}</span></div>
         <div class="card-mid">
           <div class="card-name">${personDot(who)}${esc(who)}</div>
           ${sub.length ? `<div class="card-sub">${sub.join("")}</div>` : ""}
+          ${openReq && openReq.nota ? `<div class="req-note">${esc(openReq.from)}: “${esc(openReq.nota)}”</div>` : ""}
           <div class="card-actions">${actions.join("")}</div>
         </div>
       </div>`;
   }
   list.innerHTML = html;
+  document.getElementById("btnMore").hidden = !rows.length;
   list.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onSwapAction));
   list.querySelectorAll("[data-cal]").forEach(b => b.addEventListener("click", onCalendar));
 }
 
 function renderSummary(){
   const names = (state && state.persone) || [];
+  const years = [...new Set(rows.map(r => r.dd1.getFullYear()))].filter(y => y <= new Date().getFullYear() + 1);
+  if(years.length && !years.includes(sumYear)) sumYear = years[years.length-1];
+  const yr = document.getElementById("sumYears");
+  yr.innerHTML = years.map(y => `<div class="chip" data-year="${y}" aria-pressed="${y===sumYear}">${y}</div>`).join("");
+  yr.querySelectorAll(".chip").forEach(el => el.addEventListener("click", () => { sumYear = +el.dataset.year; renderSummary(); }));
   const counts = Object.fromEntries(names.map(n => [n, 0]));
-  rows.forEach(r => { const p = assignedPerson(r); if(p in counts) counts[p]++; });
+  rows.filter(r => r.dd1.getFullYear() === sumYear).forEach(r => { const p = assignedPerson(r); if(p in counts) counts[p]++; });
   const max = Math.max(1, ...Object.values(counts));
   document.getElementById("sumBars").innerHTML = names.map(n => `
     <div class="sum-row">
@@ -507,12 +552,13 @@ function renderSwapTab(){
   document.getElementById("swapStatusCard").innerHTML = `<p class="note">${
     !me ? "Scegli chi sei in alto (\"Tu sei\") per poter chiedere o accettare un cambio." :
     !canAct ? "Server non raggiungibile: richieste e accettazioni riprendono appena torna la connessione." :
-    `Tocca <strong>"Chiedi il cambio"</strong> su un tuo turno, nel tab Calendario, per cederlo. Il primo collega che accetta se lo prende.`}</p>`;
+    `Tocca <strong>"Chiedi il cambio"</strong> su un tuo turno, nel tab Calendario, e scrivi il motivo. Il primo che accetta se lo prende.`}</p>`;
 
   document.getElementById("swapOpenList").innerHTML = openList.length ? openList.map(q => `
     <div class="swap-card">
       <div class="swap-top"><span class="swap-date mono">${esc(q.shift_label)}</span><span class="swap-status open">aperta</span></div>
       <div class="swap-who"><b>${esc(q.from)}</b> cede il turno di ${esc(q.mese || "")}</div>
+      ${q.nota ? `<div class="req-note">“${esc(q.nota)}”</div>` : ""}
       ${me && canAct && q.from !== me ? `<div class="card-actions"><button class="btn primary" data-action="accept" data-id="${esc(q.id)}">Prendi tu questo turno</button></div>` : ""}
       ${me && canAct && q.from === me ? `<div class="card-actions"><button class="btn quiet" data-action="cancel" data-id="${esc(q.id)}">Annulla richiesta</button></div>` : ""}
     </div>`).join("") : `<div class="empty">Nessuna richiesta aperta.</div>`;
@@ -521,6 +567,7 @@ function renderSwapTab(){
     <div class="swap-card">
       <div class="swap-top"><span class="swap-date mono">${esc(q.shift_label)}</span><span class="swap-status ${esc(q.status)}">${q.status === "accepted" ? "accettata" : "annullata"}</span></div>
       <div class="swap-who"><b>${esc(q.from)}</b>${q.status === "accepted" ? ` &rarr; <b>${esc(q.accepted_by)}</b>` : ""}</div>
+      ${q.nota ? `<div class="req-note">“${esc(q.nota)}”</div>` : ""}
     </div>`).join("") : `<div class="empty">Ancora nessuno storico.</div>`;
 
   document.getElementById("view-swap").querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onSwapAction));
@@ -540,7 +587,14 @@ async function onSwapAction(e){
   const action = btn.dataset.action, id = btn.dataset.id;
   btn.disabled = true;
   let r;
-  if(action === "request") r = await api("POST", "/api/requests", {shift_id: id, from: me});
+  if(action === "request"){
+    const t = rowsById[id];
+    const nota = await ask("Chiedi il cambio",
+      `Turno del ${t ? fmtShort(t.dd1) + " – " + fmtShort(t.dd2) : id}. Scrivi il motivo: lo vedranno tutti, insieme alla richiesta.`,
+      {input: true, ok: "Pubblica richiesta"});
+    if(nota === null){ btn.disabled = false; return; }
+    r = await api("POST", "/api/requests", {shift_id: id, from: me, nota});
+  }
   else if(action === "cancel") r = await api("POST", `/api/requests/${encodeURIComponent(id)}/cancel`, {by: me});
   else if(action === "accept") r = await api("POST", `/api/requests/${encodeURIComponent(id)}/accept`, {by: me});
   if(r && r.status === 200){
@@ -558,7 +612,6 @@ function onCalendar(e){
   const who = assignedPerson(r);
   const bits = [];
   if(r.fest) bits.push(`Festivita: ${r.fest}`);
-  if(r.proposta) bits.push("Turno proposto, da confermare.");
   const details = bits.join("\n") || "Turno di guardia notturna/festiva.";
   if(native) native.addToCalendar(`Turno PV - ${who}`, r.d1, ymdDash(addDays(r.dd2, 1)), details);
   else showToast("Disponibile nell'app");
@@ -576,7 +629,39 @@ function bindSwitch(id, get, set){
   el.addEventListener("click", () => { set(!get()); el.setAttribute("aria-pressed", String(get())); renderList(); });
   el.addEventListener("keydown", ev => { if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); el.click(); } });
 }
-bindSwitch("toggleProposte", () => showProposte, v => showProposte = v);
+document.getElementById("btnMore").addEventListener("click", async () => {
+  const base = (state && state.fino) || ymdDash(today);
+  const d = parseD(base); d.setFullYear(d.getFullYear() + 1);
+  fino = ymdDash(d);
+  const b = document.getElementById("btnMore"); b.disabled = true; b.textContent = "Caricamento…";
+  await refresh();
+  b.disabled = false; b.textContent = "Mostra altri 12 mesi";
+});
+
+// Finestra di dialogo: messaggio, con campo di testo obbligatorio se opts.input. Restituisce testo/true, o null.
+function ask(title, text, opts){
+  opts = opts || {};
+  const dlg = document.getElementById("dlg"), inp = document.getElementById("dlgInput"), msg = document.getElementById("dlgMsg");
+  const cnt = document.getElementById("dlgCount");
+  document.getElementById("dlgTitle").textContent = title;
+  document.getElementById("dlgText").textContent = text;
+  document.getElementById("dlgOk").textContent = opts.ok || "Conferma";
+  inp.hidden = cnt.hidden = !opts.input; inp.value = ""; msg.textContent = "";
+  const upd = () => { cnt.textContent = `${inp.value.length}/300`; if(inp.value.trim()) msg.textContent = ""; }; upd();
+  inp.oninput = upd;
+  dlg.hidden = false;
+  if(opts.input) setTimeout(() => inp.focus(), 50);
+  return new Promise(resolve => {
+    const close = v => { dlg.hidden = true; resolve(v); };
+    document.getElementById("dlgNo").onclick = () => close(null);
+    document.getElementById("dlgOk").onclick = () => {
+      if(!opts.input) return close(true);
+      const v = inp.value.trim();
+      if(!v){ msg.textContent = "Il commento e obbligatorio."; inp.focus(); return; }
+      close(v);
+    };
+  });
+}
 bindSwitch("togglePassati", () => showPassati, v => showPassati = v);
 
 function selectTab(id){
@@ -601,7 +686,69 @@ function openSetup(first, msg){
   document.getElementById("verName").textContent = cfg.versionName || "";
   const m = document.getElementById("setupMsg");
   m.textContent = msg || ""; m.className = "msg" + (msg ? " err" : "");
+  openRotEditor();
 }
+
+// ---------------------------------------------------------------------
+// Sequenza dei turni (calendario perpetuo)
+// ---------------------------------------------------------------------
+function openRotEditor(){
+  const box = document.getElementById("rotBox");
+  const segs = (state && state.rotazione) || [];
+  box.hidden = !(cfgOk() && segs.length);
+  if(box.hidden) return;
+  rotDraft = [...segs[segs.length-1].ordine];
+  const oggi = state.oggi || ymdDash(today);
+  const sel = document.getElementById("rotDal");
+  sel.innerHTML = rows.filter(r => r.d1 >= oggi && r.d1 >= segs[0].dal).slice(0, 60)
+    .map(r => `<option value="${r.d1}">${fmtShort(r.dd1)} – ${fmtShort(r.dd2)} ${r.dd2.getFullYear()} (${wd(r.dd1)}-${wd(r.dd2)})${r.fest ? " · " + esc(r.fest) : ""}</option>`).join("");
+  document.getElementById("rotMsg").textContent = "";
+  renderRot();
+}
+function renderRot(){
+  const list = document.getElementById("rotList");
+  list.innerHTML = rotDraft.map((n, i) => `
+    <div class="rot-item">
+      <span class="n">${i+1}</span>${personDot(n)}<span class="nm">${esc(n)}</span>
+      <button class="btn quiet" data-rot="up" data-i="${i}" ${i===0?"disabled":""} aria-label="Su">&uarr;</button>
+      <button class="btn quiet" data-rot="down" data-i="${i}" ${i===rotDraft.length-1?"disabled":""} aria-label="Giu">&darr;</button>
+      <button class="btn quiet" data-rot="del" data-i="${i}" aria-label="Togli">&times;</button>
+    </div>`).join("");
+  list.querySelectorAll("[data-rot]").forEach(b => b.addEventListener("click", () => {
+    const i = +b.dataset.i, a = b.dataset.rot;
+    if(a === "up") [rotDraft[i-1], rotDraft[i]] = [rotDraft[i], rotDraft[i-1]];
+    if(a === "down") [rotDraft[i+1], rotDraft[i]] = [rotDraft[i], rotDraft[i+1]];
+    if(a === "del") rotDraft.splice(i, 1);
+    renderRot();
+  }));
+  const sel = document.getElementById("rotDal"), opt = sel.options[sel.selectedIndex];
+  document.getElementById("rotPreview").innerHTML = rotDraft.length && opt
+    ? `Il turno del <strong>${esc(opt.text.split(" (")[0])}</strong> tocchera a <strong>${esc(rotDraft[0])}</strong>, poi ${rotDraft.slice(1).map(esc).join(", ")} e di nuovo da capo.`
+    : "";
+}
+document.getElementById("rotDal").addEventListener("change", renderRot);
+document.getElementById("btnRotAdd").addEventListener("click", () => {
+  const inp = document.getElementById("rotNew"), v = inp.value.trim().replace(/\s+/g, " ");
+  const m = document.getElementById("rotMsg");
+  if(!v) return;
+  if(rotDraft.some(n => n.toLowerCase() === v.toLowerCase())){ m.textContent = "Questo nome c'e gia."; m.className = "msg err"; return; }
+  rotDraft.push(v); inp.value = ""; m.textContent = ""; renderRot();
+});
+document.getElementById("btnRotSave").addEventListener("click", async () => {
+  const m = document.getElementById("rotMsg");
+  if(!me){ m.textContent = "Scegli prima chi sei (\"Tu sei\", in alto)."; m.className = "msg err"; return; }
+  if(rotDraft.length < 2){ m.textContent = "Servono almeno 2 persone."; m.className = "msg err"; return; }
+  const sel = document.getElementById("rotDal"), opt = sel.options[sel.selectedIndex];
+  if(!opt){ m.textContent = "Scegli il turno da cui partire."; m.className = "msg err"; return; }
+  const okk = await ask("Cambiare la sequenza?",
+    `Dal turno del ${opt.text.split(" (")[0]} l'ordine sara: ${rotDraft.join(", ")}. Vale per tutti, da quel turno in poi.`, {ok: "Salva"});
+  if(!okk) return;
+  m.textContent = "Salvataggio…"; m.className = "msg";
+  const r = await api("POST", "/api/rotazione", {dal: sel.value, ordine: rotDraft, by: me});
+  if(r.status === 200){ m.textContent = "Sequenza salvata."; m.className = "msg ok"; await refresh(); openRotEditor();
+    document.getElementById("rotMsg").textContent = "Sequenza salvata."; document.getElementById("rotMsg").className = "msg ok"; }
+  else { m.textContent = (r.data && r.data.error) || "Salvataggio non riuscito."; m.className = "msg err"; }
+});
 function closeSetup(){ document.getElementById("setup").hidden = true; }
 document.getElementById("btnSettings").addEventListener("click", () => openSetup(false));
 document.getElementById("btnCloseSetup").addEventListener("click", closeSetup);

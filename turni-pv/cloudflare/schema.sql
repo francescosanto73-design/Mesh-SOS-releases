@@ -12,3 +12,8 @@ CREATE TABLE IF NOT EXISTS requests(
   accepted_by TEXT, accepted_at INTEGER, cancelled_at INTEGER);
 CREATE INDEX IF NOT EXISTS requests_created ON requests(created_at DESC);
 INSERT OR IGNORE INTO meta(k, v) VALUES('rev', '1');
+-- Calendario perpetuo: sequenze di rotazione (ognuna vale dal giorno "dal" in poi).
+CREATE TABLE IF NOT EXISTS rotazione(dal TEXT PRIMARY KEY, ordine TEXT NOT NULL, creato_da TEXT, creato_il INTEGER);
+INSERT OR IGNORE INTO rotazione(dal, ordine) VALUES('2026-12-19', '["Annabella","Silvana","Luigi","Graziella","Antonella"]');
+-- Commento obbligatorio delle richieste di cambio.
+CREATE TABLE IF NOT EXISTS note_richieste(request_id TEXT PRIMARY KEY, testo TEXT NOT NULL);

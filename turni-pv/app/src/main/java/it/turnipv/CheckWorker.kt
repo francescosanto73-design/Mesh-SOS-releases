@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Controllo in background (circa ogni 15 minuti, quando c'e rete):
- *  - nuove richieste di cambio di colleghi  -> notifica
+ *  - nuove richieste di cambio degli altri -> notifica (con il commento)
  *  - qualcuno ha preso un mio turno         -> notifica
  *  - nuova versione dell'app sul server     -> notifica
  *  - promemoria dei miei turni, 2 giorni prima (dalle 9 del mattino)
@@ -58,9 +58,10 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
                 val id = q.getString("id")
                 val from = q.optString("from")
                 val label = q.optString("shift_label")
+                val nota = q.optString("nota").takeIf { it.isNotBlank() }?.let { " \u201C$it\u201D" } ?: ""
                 when (q.optString("status")) {
                     "open" -> if (from != me) out += Triple("open:$id", "Richiesta di cambio",
-                        "$from cede il turno del $label. Apri l'app se puoi prenderlo tu.")
+                        "$from cede il turno del $label.$nota Apri l'app se puoi prenderlo tu.")
                     "accepted" -> if (from == me && me.isNotEmpty()) out += Triple("acc:$id", "Cambio accettato",
                         "${q.optString("accepted_by")} ha preso il tuo turno del $label.")
                 }

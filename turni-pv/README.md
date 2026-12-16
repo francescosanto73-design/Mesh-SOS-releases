@@ -73,6 +73,18 @@ alla prima compilazione su main e resta nel database D1 privato (tabella `firma`
 in alternativa si possono usare i Secrets `TURNI_KEYSTORE_B64` e `TURNI_KEYSTORE_PASSWORD` (`server/crea_chiave.sh`).
 Prima installazione sui telefoni: `https://turni-pv.<tuo-nome>.workers.dev/app/turni-pv.apk`.
 
+## Calendario perpetuo (server Cloudflare)
+
+Il server Cloudflare calcola i turni da solo, senza fine:
+- un turno ogni **sabato-domenica**;
+- per ogni festività nazionale che cade da lunedì a venerdì, un turno **vigilia + festivo** (es. 24-25 dic);
+- i turni si assegnano **a rotazione** nell'ordine della sequenza (dal 19 dic 2026: Annabella, Silvana, Luigi,
+  Graziella, Antonella).
+
+La sequenza si cambia dall'app (**Impostazioni → Sequenza dei turni**): vale dal turno scelto in poi, e quel turno
+tocca al primo della lista. I turni passati restano quelli salvati. Ogni richiesta di cambio richiede un commento.
+Il server Python per la VM (`server/`) non ha queste funzioni: è la versione precedente.
+
 ## 3. Versioni dell'app
 
 - **Con i Secrets `ORACLE_*`** (sezione 1): la build su `main` firma con la chiave della VM e pubblica direttamente sulla VM.
@@ -85,12 +97,12 @@ Per mostrare una nota agli utenti: Actions > Build Turni PV > Run workflow > cam
 
 1. Dal telefono apri `http://IP-DELLA-VM:8787/app/turni-pv.apk` e installa (consenti "origini sconosciute").
 2. Inserisci indirizzo (`IP-DELLA-VM:8787`) e codice gruppo. In alternativa apri un link di configurazione
-   `turnipv://config?server=http%3A%2F%2FIP-DELLA-VM%3A8787&code=CODICE`, da mandare ai colleghi su WhatsApp.
+   `turnipv://config?server=http%3A%2F%2FIP-DELLA-VM%3A8787&code=CODICE`, da mandare in famiglia su WhatsApp.
 3. In alto scegli "Tu sei". Al primo aggiornamento Android chiede di consentire a Turni PV di installare app.
 
 ## Note
 
 - Il collegamento è in `http` semplice: il codice gruppo e i turni passano in chiaro. Per usare HTTPS serve un dominio
   (si può aggiungere dopo, ad esempio con Caddy, cambiando solo l'indirizzo nell'app).
-- "Tu sei" si basa sulla fiducia, come nella versione web: chiunque abbia il codice gruppo può agire a nome di un collega.
+- "Tu sei" si basa sulla fiducia, come nella versione web: chiunque abbia il codice gruppo può agire a nome di un altro.
 - Per cambiare i turni (confermare le proposte, aggiungere mesi) si modifica il database sulla VM. Lo schema è in `turni_server.py`.
