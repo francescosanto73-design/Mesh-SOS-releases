@@ -137,9 +137,9 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun markSeen(stateJson: String) {
             try {
-                val keys = CheckWorker.eventsOf(JSONObject(stateJson), prefs.me).map { it.first }
-                prefs.seen = prefs.seen + keys
-                prefs.seenInitialized = true
+                // Quello che si vede nell'app aperta non va notificato di nuovo.
+                val max = CheckWorker.maxEvent(JSONObject(stateJson))
+                if (max > prefs.lastEvent) prefs.lastEvent = max
             } catch (_: Exception) {}
         }
 

@@ -17,3 +17,10 @@ CREATE TABLE IF NOT EXISTS rotazione(dal TEXT PRIMARY KEY, ordine TEXT NOT NULL,
 INSERT OR IGNORE INTO rotazione(dal, ordine) VALUES('2026-12-19', '["Annabella","Silvana","Luigi","Graziella","Antonella"]');
 -- Commento obbligatorio delle richieste di cambio.
 CREATE TABLE IF NOT EXISTS note_richieste(request_id TEXT PRIMARY KEY, testo TEXT NOT NULL);
+-- Turni infrasettimanali: periodi aggiunti dall'amministratore e i loro turni (titolare NULL = libero).
+CREATE TABLE IF NOT EXISTS periodi(id TEXT PRIMARY KEY, dal TEXT NOT NULL, al TEXT NOT NULL, giorno INTEGER NOT NULL,
+  nota TEXT, creato_da TEXT, creato_il INTEGER);
+CREATE TABLE IF NOT EXISTS extra_turni(id TEXT PRIMARY KEY, periodo TEXT NOT NULL, d1 TEXT NOT NULL, d2 TEXT NOT NULL, titolare TEXT);
+CREATE INDEX IF NOT EXISTS extra_turni_d1 ON extra_turni(d1);
+-- Registro delle novità: ogni cambiamento, per le notifiche a tutti.
+CREATE TABLE IF NOT EXISTS eventi(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, autore TEXT, testo TEXT NOT NULL);
