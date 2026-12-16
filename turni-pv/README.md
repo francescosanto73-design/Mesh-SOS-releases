@@ -55,6 +55,22 @@ Lo script stampa alla fine indirizzo, codice gruppo e link di configurazione. Al
 Comandi utili: `journalctl -u turni-pv -f` (log), `sudo systemctl restart turni-pv`, `sudo cat /etc/turni-pv.env`.
 I dati stanno in `/opt/turni-pv/data/turni.db`.
 
+## 2b. In alternativa: Cloudflare (gratis, senza VM)
+
+Il server dei turni può girare anche su **Cloudflare Workers + D1** (cartella `cloudflare/`),
+con la stessa API: nell'app basta mettere come server `https://turni-pv.<tuo-nome>.workers.dev`.
+
+1. Crea un account gratuito su cloudflare.com e apri una volta **Workers e Pages**.
+2. **Profilo → API Tokens → Create Token →** modello *Edit Cloudflare Workers*, aggiungi il permesso
+   *Account · D1 · Edit*, crea il token.
+3. Secrets del repository: `CLOUDFLARE_API_TOKEN` (il token), `CLOUDFLARE_ACCOUNT_ID`
+   (l'Account ID, in Workers e Pages a destra), `TURNI_CODE` (il codice gruppo).
+4. **Actions → "Turni PV - pubblica su Cloudflare" → Run workflow.** Crea il database, carica i turni
+   iniziali (solo se vuoto) e pubblica il Worker. L'indirizzo è in Workers e Pages → turni-pv.
+
+Gli aggiornamenti dell'app arrivano dal branch `turni-pv-dist` (servono `TURNI_KEYSTORE_B64` e
+`TURNI_KEYSTORE_PASSWORD`, vedi `server/crea_chiave.sh`).
+
 ## 3. Versioni dell'app
 
 - **Con i Secrets `ORACLE_*`** (sezione 1): la build su `main` firma con la chiave della VM e pubblica direttamente sulla VM.

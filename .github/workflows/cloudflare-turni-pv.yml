@@ -1,0 +1,121 @@
+name: Turni PV - pubblica su Cloudflare
+
+# Pubblica il server dei turni su Cloudflare Workers + D1 (gratuito, nessuna VM).
+# Secrets richiesti: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, TURNI_CODE.
+# Il repository è pubblico: questo workflow non stampa mai il codice, l'indirizzo del Worker o i dati dei turni.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'turni-pv/cloudflare/**'
+      - '.github/workflows/cloudflare-turni-pv.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-turni-pv
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TURNI_CODE: ${{ secrets.TURNI_CODE }}
+    defaults:
+      run:
+        working-directory: turni-pv/cloudflare
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Controlla i Secrets
+        id: check
+        run: |
+          missing=""
+          for s in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID TURNI_CODE; do
+            [ -n "${!s}" ] || missing="$missing $s"
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Mancano i Secrets:$missing (Settings > Secrets and variables > Actions). Niente da pubblicare."
+            echo "ok=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          printf '%s' "$TURNI_CODE" | grep -Eq '^[A-Za-z0-9._-]{6,64}$' || {
+            echo "::error::TURNI_CODE non valido: 6-64 caratteri tra lettere, numeri, punto, trattino e trattino basso."; exit 1; }
+          echo "ok=1" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ok == '1'
+        with:
+          node-version: 22
+
+      - name: Installa wrangler
+        if: steps.check.outputs.ok == '1'
+        run: npm install --no-save --no-audit --no-fund wrangler@4 >/dev/null
+
+      - name: Database D1
+        if: steps.check.outputs.ok == '1'
+        run: |
+          W=./node_modules/.bin/wrangler
+          dbid() { $W d1 list --json 2>/dev/null | python3 -c 'import json,sys
+          for d in json.load(sys.stdin):
+              if d.get("name") == "turni-pv": print(d["uuid"]); break'; }
+          ID="$(dbid || true)"
+          if [ -z "$ID" ]; then
+            echo "Creo il database turni-pv"
+            $W d1 create turni-pv > /tmp/create.log 2>&1 || { sed -E 's/[0-9a-f-]{36}/***/g' /tmp/create.log; exit 1; }
+            ID="$(dbid)"
+          fi
+          [ -n "$ID" ] || { echo "::error::Database non trovato dopo la creazione."; exit 1; }
+          cat > wrangler.toml <<EOF
+          name = "turni-pv"
+          main = "worker.js"
+          compatibility_date = "2025-01-01"
+          workers_dev = true
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "turni-pv"
+          database_id = "$ID"
+          EOF
+          $W d1 execute turni-pv --remote --yes --file schema.sql > /tmp/schema.log 2>&1 || { cat /tmp/schema.log; exit 1; }
+          N="$($W d1 execute turni-pv --remote --yes --command "SELECT COUNT(*) AS n FROM turni" --json 2>/dev/null \
+               | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["results"][0]["n"])')"
+          if [ "$N" = "0" ]; then
+            echo "Database vuoto: carico i turni iniziali"
+            python3 seed_to_sql.py ../server/seed.json > /tmp/seed.sql
+            $W d1 execute turni-pv --remote --yes --file /tmp/seed.sql > /tmp/seed.log 2>&1 || { tail -5 /tmp/seed.log; exit 1; }
+          else
+            echo "Il database contiene già i turni: non lo tocco."
+          fi
+
+      - name: Pubblica il Worker
+        if: steps.check.outputs.ok == '1'
+        run: |
+          W=./node_modules/.bin/wrangler
+          if ! $W deploy > /tmp/deploy.log 2>&1; then
+            sed -E 's#https://[^ ]+workers\.dev#https://***.workers.dev#g' /tmp/deploy.log | tail -20
+            echo "::error::Pubblicazione non riuscita. Se parla di 'workers.dev subdomain', apri una volta 'Workers e Pages' nella dashboard Cloudflare e riprova."
+            exit 1
+          fi
+          printf '%s' "$TURNI_CODE" | $W secret put TURNI_CODE > /tmp/secret.log 2>&1 || { tail -5 /tmp/secret.log; exit 1; }
+          URL="$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' /tmp/deploy.log | head -1)"
+          echo "::add-mask::$URL"
+          echo "URL=$URL" >> "$GITHUB_ENV"
+          echo "Worker pubblicato."
+
+      - name: Verifica
+        if: steps.check.outputs.ok == '1'
+        run: |
+          [ -n "$URL" ] || { echo "::warning::Indirizzo non rilevato: verifica a mano dalla dashboard."; exit 0; }
+          for i in $(seq 12); do
+            if curl -fsS --max-time 10 -H "X-Turni-Code: $TURNI_CODE" "$URL/api/state" -o /tmp/state.json; then
+              python3 -c 'import json;s=json.load(open("/tmp/state.json"));print("Server attivo:", len(s["turni"]), "turni,", len(s["persone"]), "persone.")'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Il server non risponde con il codice gruppo."; exit 1
