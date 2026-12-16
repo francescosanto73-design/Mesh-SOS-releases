@@ -699,11 +699,12 @@ function renderSummary(){
   const inYear = rows.filter(r => yearOf(r) === sumYear);
   inYear.forEach(r => { const p = assignedPerson(r) || "Liberi"; const bag = r.dd2 < today ? done : todo; bag[p] = (bag[p] || 0) + 1; });
   // Le persone della sequenza, piu chi ha fatto turni in quell'anno e non c'e piu (cosi i totali tornano).
-  const all = [...names, ...Object.keys({...done, ...todo}).filter(n => !names.includes(n) && n !== "Liberi")];
+  // Solo le persone della sequenza attuale (chi non c'e piu, es. Vittoria, non compare), piu i turni liberi.
+  const all = [...names];
   if(done.Liberi || todo.Liberi) all.push("Liberi");
   const tot = n => (done[n] || 0) + (todo[n] || 0);
   const max = Math.max(1, ...all.map(tot));
-  const sd = Object.values(done).reduce((a, b) => a + b, 0), st = Object.values(todo).reduce((a, b) => a + b, 0);
+  const sd = all.reduce((a, n) => a + (done[n] || 0), 0), st = all.reduce((a, n) => a + (todo[n] || 0), 0);
   document.getElementById("sumBars").innerHTML = all.length ? `
     <div class="sum-head"><span>fatti</span><span>da<br>fare</span></div>` + all.map(n => `
     <div class="sum-row">
