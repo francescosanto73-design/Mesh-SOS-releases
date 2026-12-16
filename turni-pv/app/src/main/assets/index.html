@@ -51,6 +51,8 @@ h1{font-family:var(--mono); font-size:1.15rem; font-weight:700; margin:0;}
 .tab .badge{position:absolute; top:-6px; right:4px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:var(--warn);
   color:var(--surface); font-size:.62rem; font-weight:700; display:flex; align-items:center; justify-content:center;}
 .whoami{display:flex; align-items:center; gap:8px; margin-top:12px; font-size:.78rem; color:var(--fg-muted);}
+.whoami b{color:var(--fg); font-size:.86rem; display:flex; align-items:center; gap:6px;}
+.banner.prop{background:var(--warn-bg); color:var(--warn); font-weight:600;}
 .whoami select{font:600 .82rem var(--sans); color:var(--fg); background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:5px 8px;}
 
 main{padding-bottom:48px;}
@@ -235,10 +237,10 @@ details.sez > .in{padding:0 16px 16px;}
     </div>
     <div class="whoami">
       <span>Tu sei:</span>
-      <select id="whoami"></select>
+      <select id="whoami"></select><b id="whoName" hidden></b>
     </div>
     <div class="tabs" role="tablist">
-      <div class="tab" id="tab-cal" role="tab" aria-selected="true">Calendario</div>
+      <div class="tab" id="tab-cal" role="tab" aria-selected="true">Calendario<span class="badge" id="calBadge" hidden>0</span></div>
       <div class="tab" id="tab-sum" role="tab" aria-selected="false">Riepilogo</div>
       <div class="tab" id="tab-swap" role="tab" aria-selected="false">Cambi<span class="badge" id="swapBadge" hidden>0</span></div>
     </div>
@@ -252,6 +254,7 @@ details.sez > .in{padding:0 16px 16px;}
     <div class="banner off" id="offBanner" hidden><span class="grow" id="offText"></span></div>
 
     <div id="view-cal">
+      <div class="banner prop" id="propBanner" hidden><span class="grow" id="propBannerText"></span><button class="btn" id="btnPropVedi">Vedi</button></div>
       <div class="hero" id="hero"></div>
       <div class="filterbar">
         <div class="chiprow" id="chipRow"></div>
@@ -325,6 +328,10 @@ details.sez > .in{padding:0 16px 16px;}
       <button class="btn primary" id="btnSave">Salva e collega</button>
     </div>
     <div class="msg" id="setupMsg"></div>
+    <div id="profBox" hidden>
+      <p class="note" style="margin-top:16px"><strong>Profilo di questo telefono</strong>: <span id="profName"></span></p>
+      <div class="row"><button class="btn" id="btnProf">Cambia profilo</button></div>
+    </div>
     <div id="invitoBox" hidden>
       <p class="note" style="margin-top:16px"><strong>Link di invito</strong>: mandalo nel gruppo di famiglia. Chi lo apre scarica l'app
         e la collega con un tocco, senza scrivere niente. Contiene il codice gruppo: mandalo solo a chi deve usare l'app.</p>
@@ -491,6 +498,7 @@ let perDraft = null;        // persone scelte per la rotazione di un nuovo perio
 let fino = (new Date().getFullYear() + 2) + "-01-10";
 let sumYear = new Date().getFullYear();
 let rotDraft = null;        // sequenza in modifica nelle impostazioni
+let adminMem = null;        // codice impostazioni gia verificato: resta finche l'app e aperta (per approvare dal calendario)
 let adminCode = null;       // codice impostazioni, solo finche le impostazioni restano aperte
 let showPassati = false;
 let soloMiei = localStorage.getItem("turnipv_solo_miei") === "1";
@@ -571,8 +579,12 @@ function renderConn(){
 function renderWhoami(){
   const sel = document.getElementById("whoami");
   const people = (state && state.persone) || [];
-  sel.innerHTML = `<option value="">—</option>` + people.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
-  sel.value = me && people.includes(me) ? me : "";
+  const name = document.getElementById("whoName");
+  // Il profilo si sceglie una volta sola: poi resta fisso (lo puo cambiare solo l'amministratore dalle impostazioni).
+  sel.hidden = !!me; name.hidden = !me;
+  if(me){ name.innerHTML = personDot(me) + esc(me); return; }
+  sel.innerHTML = `<option value="">— scegli chi sei —</option>` + people.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+  sel.value = "";
 }
 
 function buildChips(){
@@ -761,7 +773,19 @@ function renderProposte(){
   const mie = proposte().filter(q => q.stato === "attesa" || q.chi === me).slice(0, 15);
   document.getElementById("propList").innerHTML = mie.length ? `<p class="note" style="margin-top:12px"><strong>Proposte</strong></p>` + mie.map(q => `
     <div class="prop">${personDot(q.chi)}<b>${esc(q.chi)}</b><span class="d">${propLabel(q)}</span><span class="st ${esc(q.stato)}">${STATI[q.stato] || esc(q.stato)}</span>
-      <span class="why">“${esc(q.nota)}”${q.stato === "attesa" && q.chi === me && online !== false ? ` <button class="btn quiet" data-propann="${esc(q.id)}">Ritira</button>` : ""}</span></div>`).join("") : "";
+      <span class="why">“${esc(q.nota)}”${q.stato === "attesa" && q.chi === me && online !== false ? ` <button class="btn quiet" data-propann="${esc(q.id)}">Ritira</button>` : ""}</span>
+      ${q.stato === "attesa" && online !== false ? `<div class="card-actions" style="margin-top:2px"><button class="btn primary" data-dec="approva" data-id="${esc(q.id)}">Approva</button><button class="btn" data-dec="rifiuta" data-id="${esc(q.id)}">Non approvare</button><span class="note">(solo amministratore)</span></div>` : ""}</div>`).join("") : "";
+  const cb = document.getElementById("calBadge"); cb.hidden = !att.length; cb.textContent = att.length;
+  const ban = document.getElementById("propBanner");
+  ban.hidden = !att.length;
+  document.getElementById("propBannerText").textContent = att.length === 1 ? "1 turno proposto aspetta l'ok dell'amministratore." : `${att.length} turni proposti aspettano l'ok dell'amministratore.`;
+  document.querySelectorAll("#propList [data-dec]").forEach(b => b.addEventListener("click", async () => {
+    const code = await codiceAdmin();
+    if(!code) return;
+    b.disabled = true;
+    const r = await decidi(b.dataset.id, b.dataset.dec, code);
+    showToast(r.status === 200 ? (b.dataset.dec === "approva" ? "Approvato: il turno è nel calendario." : "Proposta non approvata.") : ((r.data && r.data.error) || "Non riuscito."));
+  }));
   document.querySelectorAll("[data-propann]").forEach(b => b.addEventListener("click", async () => {
     b.disabled = true;
     const r = await api("POST", `/api/proposte/${encodeURIComponent(b.dataset.propann)}/annulla`, {by: me});
@@ -784,6 +808,29 @@ document.getElementById("btnProp").addEventListener("click", async () => {
   else m.textContent = (r.data && r.data.error) || "Invio non riuscito.";
   await refresh();
 });
+document.getElementById("tab-cal").addEventListener("click", () => {
+  if(proposte().some(q => q.stato === "attesa")) setTimeout(() => { const d = document.getElementById("sezProp"); d.open = true; d.scrollIntoView({block: "start"}); }, 50);
+});
+document.getElementById("btnPropVedi").addEventListener("click", () => {
+  const d = document.getElementById("sezProp"); d.open = true; d.scrollIntoView({block: "start", behavior: "smooth"});
+});
+/** Codice impostazioni: chiesto una volta, poi ricordato finche l'app resta aperta. */
+async function codiceAdmin(){
+  if(adminMem) return adminMem;
+  if(!me){ showToast("Scegli prima chi sei (\"Tu sei\", in alto)."); return null; }
+  const code = await ask("Solo l'amministratore", "Inserisci il codice delle impostazioni per approvare.", {password: true, ok: "Conferma"});
+  if(code === null) return null;
+  const r = await api("POST", "/api/admin", {admin: code});
+  if(r.status === 200){ adminMem = code; return code; }
+  showToast(r.status === 0 ? "Server non raggiungibile." : ((r.data && r.data.error) || "Codice errato."));
+  return null;
+}
+async function decidi(id, dec, code){
+  const r = await api("POST", `/api/proposte/${encodeURIComponent(id)}/${dec}`, {by: me, admin: code});
+  if(r.status === 403) adminMem = null;
+  await refresh();
+  return r;
+}
 function renderPropAdmin(){
   const box = document.getElementById("propBox");
   box.hidden = !(cfgOk() && state && adminCode);
@@ -804,8 +851,7 @@ function renderPropAdmin(){
     const dec = b.dataset.dec;
     if(dec === "togli" && !(await ask("Togliere il turno?", "Il turno approvato esce dal calendario e tutti ricevono una notifica.", {ok: "Togli"}))) return;
     b.disabled = true;
-    const r = await api("POST", `/api/proposte/${encodeURIComponent(b.dataset.id)}/${dec}`, {by: me, admin: adminCode});
-    await refresh(); renderPropAdmin();
+    const r = await decidi(b.dataset.id, dec, adminCode); renderPropAdmin();
     m.textContent = r.status === 200 ? (dec === "approva" ? "Approvato: il turno e nel calendario." : dec === "rifiuta" ? "Proposta non approvata." : "Turno tolto.") : ((r.data && r.data.error) || "Non riuscito.");
     m.className = "msg " + (r.status === 200 ? "ok" : "err");
   }));
@@ -848,11 +894,18 @@ async function onSwapAction(e){
   await refresh();
 }
 
-document.getElementById("whoami").addEventListener("change", e => {
-  me = e.target.value || null;
+function setProfilo(v){
+  me = v || null;
   if(native) native.setMe(me || "");
   if(native && state) native.markSeen(JSON.stringify(state));
   renderAll();
+}
+document.getElementById("whoami").addEventListener("change", async e => {
+  const v = e.target.value;
+  if(!v) return;
+  const okk = await ask(`Sei ${v}?`, "La scelta vale per questo telefono e non si potrà più cambiare: solo l'amministratore può farlo, dalle impostazioni.", {ok: "Sì, sono io"});
+  if(!okk){ e.target.value = ""; return; }
+  setProfilo(v);
 });
 
 function bindSwitch(id, get, set){
@@ -924,6 +977,8 @@ function openSetup(first, msg){
   document.getElementById("btnCloseSetup").hidden = !cfgOk();
   document.getElementById("sezConn").open = first || !cfgOk() || !!msg;
   document.getElementById("invitoBox").hidden = !(cfgOk() && adminCode);
+  document.getElementById("profBox").hidden = !(cfgOk() && adminCode);
+  document.getElementById("profName").textContent = me || "nessuno";
   document.getElementById("inServer").value = cfg.server || "";
   document.getElementById("inCode").value = cfg.code || "";
   document.getElementById("verName").textContent = cfg.versionName || "";
@@ -1124,13 +1179,18 @@ document.getElementById("btnInvitoCopia").addEventListener("click", async () => 
   try{ await navigator.clipboard.writeText(linkInvito()); showToast("Link copiato."); }
   catch(e){ if(native && native.share) native.share(linkInvito()); }
 });
+document.getElementById("btnProf").addEventListener("click", async () => {
+  const okk = await ask("Cambiare profilo?", `Questo telefono ora è di ${me || "nessuno"}. Dopo potrai scegliere di nuovo chi sei, in alto.`, {ok: "Cambia"});
+  if(!okk) return;
+  setProfilo(""); closeSetup(); showToast("Scegli chi sei, in alto.");
+});
 function closeSetup(){ document.getElementById("setup").hidden = true; adminCode = null; }
 document.getElementById("btnSettings").addEventListener("click", async () => {
   if(!cfgOk()){ openSetup(true); return; }
   const code = await ask("Impostazioni", "Inserisci il codice delle impostazioni.", {password: true, ok: "Entra"});
   if(code === null) return;
   const r = await api("POST", "/api/admin", {admin: code});
-  if(r.status === 200){ adminCode = code; openSetup(false); }
+  if(r.status === 200){ adminCode = adminMem = code; openSetup(false); }
   else showToast(r.status === 0 ? "Server non raggiungibile." : ((r.data && r.data.error) || "Codice errato."));
 });
 document.getElementById("btnCloseSetup").addEventListener("click", closeSetup);
