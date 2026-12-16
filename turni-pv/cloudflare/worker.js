@@ -19,6 +19,7 @@
 // Le impostazioni (sequenza) richiedono anche il codice impostazioni, campo "admin" del corpo,
 // che sta nel secret TURNI_ADMIN_CODE.
 
+import { inviaPush } from "./push.js";
 import { turniAssegnati, turniTra, turnoGenerato, toDate, ymd, addDays } from "./calendario.js";
 
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -424,7 +425,17 @@ async function serveUpdate(name, url) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
+    const res = await route(req, env);
+    // Dopo ogni modifica riuscita, la novita parte subito verso i telefoni (senza far aspettare chi l'ha fatta).
+    if (req.method === "POST" && res.status === 200 && !new URL(req.url).pathname.endsWith("/api/admin") && ctx) {
+      ctx.waitUntil(inviaPush(env).catch((e) => console.log("Push:", e && e.message)));
+    }
+    return res;
+  },
+};
+
+async function route(req, env) {
     const url = new URL(req.url), path = url.pathname;
     try {
       if (req.method === "GET") {
@@ -459,5 +470,4 @@ export default {
       console.log("Errore:", e && e.stack || e);
       return json(500, { error: "Errore del server" });
     }
-  },
-};
+}

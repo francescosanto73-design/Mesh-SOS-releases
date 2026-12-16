@@ -24,3 +24,4 @@ CREATE TABLE IF NOT EXISTS extra_turni(id TEXT PRIMARY KEY, periodo TEXT NOT NUL
 CREATE INDEX IF NOT EXISTS extra_turni_d1 ON extra_turni(d1);
 -- Registro delle novità: ogni cambiamento, per le notifiche a tutti.
 CREATE TABLE IF NOT EXISTS eventi(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, autore TEXT, testo TEXT NOT NULL);
+INSERT OR IGNORE INTO meta(k, v) SELECT 'push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM eventi;
