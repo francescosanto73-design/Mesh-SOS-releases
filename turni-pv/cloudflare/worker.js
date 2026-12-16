@@ -123,7 +123,7 @@ function personeDa(segs, giorno) {
 function extraRow(r) {
   const d2 = toDate(r.d2);
   return { id: r.id, d1: r.d1, d2: r.d2, tipo: "infrasettimanale", fest: "", tit: r.titolare || "", cam: "",
-    libero: !r.titolare, periodo: r.periodo, motivo: r.motivo || "", proposta: false, mese: `${MESI_LUNGHI[d2.getUTCMonth()]} ${d2.getUTCFullYear()}` };
+    libero: !r.titolare, periodo: r.periodo, motivo: r.motivo || "", proposto_da: r.proposto_da || "", proposta: false, mese: `${MESI_LUNGHI[d2.getUTCMonth()]} ${d2.getUTCFullYear()}` };
 }
 
 /** Il turno con questo id: infrasettimanale ("x" + data), salvato (passato) o calcolato. */
@@ -149,17 +149,19 @@ async function getState(db, url) {
   if (fino > massimo) fino = massimo;
   const inizio = segs.length ? segs[0].dal : "9999-12-31";
 
-  const [rev, storici, overrides, reqs, extra, periodi, eventi, saldi] = await db.batch([
+  const [rev, storici, overrides, reqs, extra, periodi, eventi, saldi, proposte] = await db.batch([
     db.prepare("SELECT v FROM meta WHERE k = 'rev'"),
     db.prepare("SELECT * FROM turni WHERE d1 < ? ORDER BY d1").bind(inizio),
     db.prepare("SELECT * FROM overrides"),
     db.prepare(`SELECT r.*, n.testo AS nota FROM requests r LEFT JOIN note_richieste n ON n.request_id = r.id
       ORDER BY r.created_at DESC LIMIT 200`),
-    db.prepare(`SELECT e.*, p.nota AS motivo FROM extra_turni e LEFT JOIN periodi p ON p.id = e.periodo
+    db.prepare(`SELECT e.*, COALESCE(p.nota, q.nota) AS motivo, q.chi AS proposto_da FROM extra_turni e
+      LEFT JOIN periodi p ON p.id = e.periodo LEFT JOIN proposte q ON 'proposta:' || q.id = e.periodo
       WHERE e.d1 <= ? ORDER BY e.d1`).bind(fino),
     db.prepare("SELECT * FROM periodi ORDER BY dal"),
     db.prepare("SELECT * FROM eventi ORDER BY id DESC LIMIT 50"),
     db.prepare("SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' GROUP BY from_name, accepted_by"),
+    db.prepare("SELECT * FROM proposte WHERE stato = 'attesa' OR creato_il > ? ORDER BY d1 DESC LIMIT 60").bind(Date.now() - 90 * 86400000),
   ]);
   const turni = storici.results.map((r) => ({ id: r.d1, mese: r.mese, tipo: r.tipo, d1: r.d1, d2: r.d2, tit: r.tit, cam: r.cam,
     fest: r.fest, proposta: false }));
@@ -179,6 +181,8 @@ async function getState(db, url) {
     turni,
     overrides: ov,
     requests: reqs.results.map(requestRow),
+    proposte: proposte.results.map((q) => ({ id: q.id, d1: q.d1, d2: q.d2, chi: q.chi, nota: q.nota, stato: q.stato,
+      deciso_da: q.deciso_da || "", creato_il: q.creato_il })),
     periodi: periodi.results.map((p) => ({ id: p.id, dal: p.dal, al: p.al, giorno: p.giorno, nota: p.nota || "" })),
     eventi: eventi.results.map((e) => ({ id: e.id, ts: e.ts, autore: e.autore || "", testo: e.testo })),
     saldi: calcolaSaldi(saldi.results),
@@ -406,6 +410,106 @@ async function assegnaTurno(db, id, body) {
   return { ok: true };
 }
 
+// ------------------------------------------------------------------ proposte di turno
+
+/** Chi ha gia il turno di quella notte (calendario o infrasettimanale), o null se la notte e scoperta. */
+async function notteCoperta(db, segs, d) {
+  for (const t of turniTra(ymd(addDays(toDate(d), -3)), d)) {
+    if (t.d1 <= d && d < t.d2) { const g = await turnoDi(db, segs, t.d1); return g ? `il turno ${quando(g)}` : "un altro turno"; }
+  }
+  const s = await db.prepare("SELECT d1, d2 FROM turni WHERE d1 <= ?1 AND d2 > ?1").bind(d).first();
+  if (s && segs.length && d < segs[0].dal) return `il turno ${quando(s)}`;
+  const x = await db.prepare("SELECT * FROM extra_turni WHERE d1 = ?").bind(d).first();
+  if (x) return `il turno infrasettimanale ${quando(x)}` + (x.titolare ? ` di ${x.titolare}` : " (libero: prendilo dal calendario)");
+  return null;
+}
+
+/** Chiunque: propone di aggiungere un turno per una notte scoperta. Vale solo dopo l'ok dell'amministratore. */
+async function proponiTurno(db, body) {
+  const who = String(body.by ?? "");
+  const segs = await segmenti(db);
+  if (!isPerson(segs, who)) throw new ApiError(400, "Scegli prima chi sei");
+  const d1 = String(body.d1 ?? "");
+  if (!DATA.test(d1) || isNaN(toDate(d1))) throw new ApiError(400, "Data non valida");
+  const nota = String(body.nota ?? "").trim().replace(/\s+/g, " ");
+  if (!nota) throw new ApiError(400, "Scrivi la motivazione");
+  if (nota.length > 30) throw new ApiError(400, "Motivazione troppo lunga (massimo 30 caratteri)");
+  const g = oggi();
+  if (d1 < ymd(addDays(toDate(g), -60))) throw new ApiError(400, "Si possono aggiungere turni fino a 60 giorni fa");
+  if (d1 > ymd(addDays(toDate(g), 365))) throw new ApiError(400, "Si possono aggiungere turni fino a un anno da oggi");
+  const occupata = await notteCoperta(db, segs, d1);
+  if (occupata) throw new ApiError(409, `Quella notte c'e gia ${occupata}`);
+  const dop = await db.prepare("SELECT chi FROM proposte WHERE d1 = ? AND stato = 'attesa'").bind(d1).first();
+  if (dop) throw new ApiError(409, `Per quella notte c'e gia una proposta di ${dop.chi} in attesa`);
+  const id = newId(), d2 = ymd(addDays(toDate(d1), 1));
+  await db.batch([
+    db.prepare("INSERT INTO proposte(id, d1, d2, chi, nota, stato, creato_il) VALUES(?, ?, ?, ?, ?, 'attesa', ?)")
+      .bind(id, d1, d2, who, nota, Date.now()),
+    db.prepare(BUMP),
+    evento(db, who, `${who} chiede di aggiungere un suo turno per la notte ${labelFor(d1, d2)}: \u201C${nota}\u201D. Serve l'ok dell'amministratore.`),
+  ]);
+  return { ok: true, id };
+}
+
+async function proposta(db, id) {
+  const q = await db.prepare("SELECT * FROM proposte WHERE id = ?").bind(id).first();
+  if (!q) throw new ApiError(404, "Proposta inesistente");
+  return q;
+}
+
+/** Chi l'ha fatta: ritira la proposta finche e in attesa. */
+async function annullaProposta(db, id, body) {
+  const who = String(body.by ?? "");
+  const q = await proposta(db, id);
+  if (q.chi !== who) throw new ApiError(403, "Puoi ritirare solo le tue proposte");
+  const [u] = await db.batch([
+    db.prepare("UPDATE proposte SET stato = 'annullata', deciso_il = ? WHERE id = ? AND stato = 'attesa'").bind(Date.now(), id),
+    db.prepare(BUMP),
+  ]);
+  if (u.meta.changes !== 1) throw new ApiError(409, "La proposta e gia stata decisa");
+  await evento(db, who, `${who} ha ritirato la proposta di turno per la notte ${labelFor(q.d1, q.d2)}`).run();
+  return { ok: true };
+}
+
+/** Amministratore: approva (il turno entra nel calendario, a nome di chi l'ha proposto), rifiuta, o toglie un turno approvato. */
+async function decidiProposta(db, id, esito, body) {
+  const who = String(body.by ?? "");
+  const segs = await segmenti(db);
+  const q = await proposta(db, id), lab = labelFor(q.d1, q.d2), now = Date.now();
+  if (esito === "approva") {
+    if (q.stato !== "attesa") throw new ApiError(409, "La proposta e gia stata decisa");
+    const occupata = await notteCoperta(db, segs, q.d1);
+    if (occupata) throw new ApiError(409, `Non si puo: quella notte c'e gia ${occupata}`);
+    const [u] = await db.batch([
+      db.prepare("UPDATE proposte SET stato = 'approvata', deciso_da = ?, deciso_il = ? WHERE id = ? AND stato = 'attesa'").bind(who || null, now, id),
+      db.prepare("INSERT OR IGNORE INTO extra_turni(id, periodo, d1, d2, titolare) VALUES(?, ?, ?, ?, ?)")
+        .bind("x" + q.d1, "proposta:" + id, q.d1, q.d2, q.chi),
+      db.prepare(BUMP),
+      evento(db, who, `Approvato: turno di ${q.chi} per la notte ${lab} (\u201C${q.nota}\u201D)`),
+    ]);
+    if (u.meta.changes !== 1) throw new ApiError(409, "La proposta e gia stata decisa");
+  } else if (esito === "rifiuta") {
+    const [u] = await db.batch([
+      db.prepare("UPDATE proposte SET stato = 'rifiutata', deciso_da = ?, deciso_il = ? WHERE id = ? AND stato = 'attesa'").bind(who || null, now, id),
+      db.prepare(BUMP),
+    ]);
+    if (u.meta.changes !== 1) throw new ApiError(409, "La proposta e gia stata decisa");
+    await evento(db, who, `Non approvato: turno di ${q.chi} per la notte ${lab}`).run();
+  } else {
+    if (q.stato !== "approvata") throw new ApiError(409, "Si puo togliere solo un turno approvato");
+    const xid = "x" + q.d1, per = "proposta:" + id;
+    await db.batch([
+      db.prepare("UPDATE requests SET status = 'cancelled', cancelled_at = ?2 WHERE status = 'open' AND shift_id = ?1").bind(xid, now),
+      db.prepare("DELETE FROM overrides WHERE shift_id = ? AND EXISTS (SELECT 1 FROM extra_turni WHERE id = ? AND periodo = ?)").bind(xid, xid, per),
+      db.prepare("DELETE FROM extra_turni WHERE id = ? AND periodo = ?").bind(xid, per),
+      db.prepare("UPDATE proposte SET stato = 'tolta', deciso_da = ?, deciso_il = ? WHERE id = ?").bind(who || null, now, id),
+      db.prepare(BUMP),
+      evento(db, who, `Tolto dal calendario il turno di ${q.chi} per la notte ${lab}`),
+    ]);
+  }
+  return { ok: true };
+}
+
 // ------------------------------------------------------------------ aggiornamenti dell'app
 
 async function serveUpdate(name, url) {
@@ -505,6 +609,10 @@ async function route(req, env) {
         mm = path.match(/^\/api\/turni\/(x\d{4}-\d{2}-\d{2})\/(prendi|assegna)$/);
         if (mm && mm[2] === "prendi") return json(200, await prendiTurno(env.DB, mm[1], body));
         if (mm) { await checkAdmin(env, body); return json(200, await assegnaTurno(env.DB, mm[1], body)); }
+        if (path === "/api/proposte") return json(200, await proponiTurno(env.DB, body));
+        mm = path.match(/^\/api\/proposte\/([A-Za-z0-9_-]{1,64})\/(annulla|approva|rifiuta|togli)$/);
+        if (mm && mm[2] === "annulla") return json(200, await annullaProposta(env.DB, mm[1], body));
+        if (mm) { await checkAdmin(env, body); return json(200, await decidiProposta(env.DB, mm[1], mm[2], body)); }
         const m = path.match(/^\/api\/requests\/([A-Za-z0-9_-]{1,64})\/(cancel|accept)$/);
         if (m) return json(200, await (m[2] === "cancel" ? cancelRequest : acceptRequest)(env.DB, m[1], body));
         return json(404, { error: "Non trovato" });

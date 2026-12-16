@@ -22,6 +22,11 @@ CREATE TABLE IF NOT EXISTS periodi(id TEXT PRIMARY KEY, dal TEXT NOT NULL, al TE
   nota TEXT, creato_da TEXT, creato_il INTEGER);
 CREATE TABLE IF NOT EXISTS extra_turni(id TEXT PRIMARY KEY, periodo TEXT NOT NULL, d1 TEXT NOT NULL, d2 TEXT NOT NULL, titolare TEXT);
 CREATE INDEX IF NOT EXISTS extra_turni_d1 ON extra_turni(d1);
+-- Proposte di turni infrasettimanali fatte da una persona (es. si ferma un giorno in piu): valgono solo
+-- dopo l'approvazione dell'amministratore. stato: attesa | approvata | rifiutata | annullata | tolta.
+CREATE TABLE IF NOT EXISTS proposte(id TEXT PRIMARY KEY, d1 TEXT NOT NULL, d2 TEXT NOT NULL, chi TEXT NOT NULL, nota TEXT NOT NULL,
+  stato TEXT NOT NULL, creato_il INTEGER NOT NULL, deciso_da TEXT, deciso_il INTEGER);
+CREATE INDEX IF NOT EXISTS proposte_d1 ON proposte(d1);
 -- Registro delle novità: ogni cambiamento, per le notifiche a tutti.
 CREATE TABLE IF NOT EXISTS eventi(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, autore TEXT, testo TEXT NOT NULL);
 INSERT OR IGNORE INTO meta(k, v) SELECT 'push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM eventi;

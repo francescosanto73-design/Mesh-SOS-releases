@@ -79,6 +79,9 @@ Prima installazione sui telefoni: `https://turni-pv.<tuo-nome>.workers.dev/app/t
   (es. mercoledì-giovedì) e chi li copre: a rotazione tra persone scelte, oppure *liberi*. I turni liberi compaiono nel
   calendario con "Mi prendo questo turno" (vince il primo). L'amministratore può assegnare o liberare ogni turno, ed eliminare
   il periodo (si tolgono solo i turni da oggi in poi). I giorni già coperti da un turno del weekend o festivo si saltano.
+- **Turni proposti**: dal calendario ("Aggiungi un turno fatto da te") chiunque propone una notte scoperta
+  (es. si ferma un giorno in più), anche fino a 60 giorni fa; il turno entra nel calendario a suo nome solo dopo
+  l'approvazione dell'amministratore (Impostazioni → Turni da approvare), che può anche toglierlo.
 - **Saldo dei cambi** (tab Cambi): ogni cambio accettato fa sì che chi cede debba un turno a chi lo prende; i cambi
   in senso opposto tra le stesse due persone si compensano. Contano i cambi fatti con l'app.
 - **Novità**: ogni cambiamento (richieste, cambi accettati, turni infrasettimanali, sequenza) finisce in un registro sul
