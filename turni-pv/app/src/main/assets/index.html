@@ -299,17 +299,19 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
     </div>
     <div id="perBox" hidden>
       <h3>Turni infrasettimanali</h3>
-      <p class="note">Aggiungi i turni di un giorno feriale per un periodo (es. ogni mercoledì-giovedì d'estate). Puoi assegnarli a rotazione
+      <p class="note">Aggiungi turni notturni in giorni feriali: ogni turno va dalla sera di un giorno al mattino dopo.
+        Scegli la prima e l'ultima notte: si crea un turno per ogni notte (oppure solo per un giorno della settimana). Puoi assegnarli a rotazione
         oppure lasciarli <strong>liberi</strong>: ognuno potra prenderne uno o piu dal calendario. Tutti ricevono una notifica.</p>
       <div class="two">
-        <div><label for="perDal">Dal</label><input id="perDal" type="date"></div>
-        <div><label for="perAl">Al</label><input id="perAl" type="date"></div>
+        <div><label for="perDal">Prima notte</label><input id="perDal" type="date"></div>
+        <div><label for="perAl">Ultima notte</label><input id="perAl" type="date"></div>
       </div>
-      <label for="perGiorno">Turno della notte tra</label>
+      <label for="perGiorno">Quali notti</label>
       <select id="perGiorno">
-        <option value="1">lunedi e martedi</option><option value="2">martedi e mercoledi</option>
-        <option value="3" selected>mercoledi e giovedi</option><option value="4">giovedi e venerdi</option>
-        <option value="5">venerdi e sabato</option><option value="7">domenica e lunedi</option>
+        <option value="0" selected>Tutte le notti del periodo</option>
+        <option value="1">Solo lunedi-martedi</option><option value="2">Solo martedi-mercoledi</option>
+        <option value="3">Solo mercoledi-giovedi</option><option value="4">Solo giovedi-venerdi</option>
+        <option value="5">Solo venerdi-sabato</option><option value="7">Solo domenica-lunedi</option>
       </select>
       <label for="perModo">Chi li copre</label>
       <select id="perModo">
@@ -897,17 +899,21 @@ function perDates(){
   const g = +document.getElementById("perGiorno").value;
   if(!dal || !al || al < dal) return null;
   const out = [];
-  for(let d = parseD(dal); ymdDash(d) <= al && out.length < 60; d = addDays(d, 1)) if(((d.getDay() + 6) % 7) + 1 === g) out.push(d);
+  const coperte = new Set();
+  rows.filter(r => r.id === r.d1 || r.tipo === "infrasettimanale").forEach(r => { for(let d = r.dd1; d < r.dd2; d = addDays(d, 1)) coperte.add(ymdDash(d)); });
+  for(let d = parseD(dal); ymdDash(d) <= al && out.length < 130; d = addDays(d, 1))
+    if((g === 0 || ((d.getDay() + 6) % 7) + 1 === g) && !coperte.has(ymdDash(d))) out.push(d);
   return out;
 }
 function renderPerPreview(){
   const p = document.getElementById("perPreview"), ds = perDates();
   const g = +document.getElementById("perGiorno").value, rot = document.getElementById("perModo").value === "rotazione";
   if(!ds){ p.textContent = "Scegli le date di inizio e fine."; return; }
-  if(!ds.length){ p.textContent = "Nel periodo scelto non c'e nessun " + GIORNI_LUNGHI[g] + "."; return; }
-  p.innerHTML = `Circa <strong>${ds.length}</strong> turn${ds.length === 1 ? "o" : "i"} (${GIORNI_LUNGHI[g]}-${GIORNI_LUNGHI[g % 7 + 1]}), dal ${fmtShort(ds[0])} al ${fmtShort(ds[ds.length-1])}. ` +
+  if(!ds.length){ p.textContent = "Nel periodo scelto non c'e nessuna notte libera (sono gia coperte da altri turni)."; return; }
+  const elenco = ds.slice(0, 12).map(d => `${wd(d)} ${d.getDate()}-${wd(addDays(d, 1))} ${fmtShort(addDays(d, 1))}`).join(", ") + (ds.length > 12 ? ", …" : "");
+  p.innerHTML = `<strong>${ds.length}</strong> turn${ds.length === 1 ? "o" : "i"}: ${esc(elenco)}. ` +
     (rot ? (perDraft.length ? `A rotazione: ${perDraft.map(esc).join(", ")}.` : "Scegli almeno una persona.") : "Saranno liberi: chi vuole se li prende.") +
-    ` I giorni gia coperti da un turno del weekend o festivo vengono saltati.`;
+    ` Le notti gia coperte da un altro turno (weekend, festivo) sono saltate.`;
 }
 ["perDal","perAl","perGiorno"].forEach(id => document.getElementById(id).addEventListener("change", renderPerPreview));
 document.getElementById("perModo").addEventListener("change", () => { renderPerChi(); renderPerPreview(); });
@@ -916,7 +922,8 @@ document.getElementById("btnPerAdd").addEventListener("click", async () => {
   const dal = document.getElementById("perDal").value, al = document.getElementById("perAl").value;
   const ds = perDates();
   if(!ds) return perMsg("Scegli le date di inizio e fine (la fine dopo l'inizio).", "err");
-  if(!ds.length) return perMsg("Nel periodo non c'e nessun giorno di quel tipo.", "err");
+  if(!ds.length) return perMsg("Nel periodo non c'e nessuna notte libera.", "err");
+  if(ds.length > 120) return perMsg("Troppi turni in una volta (massimo 120): accorcia il periodo.", "err");
   const modo = document.getElementById("perModo").value;
   if(modo === "rotazione" && !perDraft.length) return perMsg("Scegli almeno una persona per la rotazione.", "err");
   const okk = await ask("Aggiungere il periodo?", document.getElementById("perPreview").textContent + " Tutti riceveranno una notifica.", {ok: "Aggiungi"});
@@ -940,7 +947,7 @@ function renderPerList(){
     return `<div class="per">
       <div class="per-head"><b>${fmtShort(parseD(p.dal))} – ${fmtShort(parseD(p.al))} ${parseD(p.al).getFullYear()}</b>
         <button class="btn quiet" data-perdel="${esc(p.id)}">Elimina</button></div>
-      <div class="note">${GIORNI_LUNGHI[p.giorno]}-${GIORNI_LUNGHI[p.giorno % 7 + 1]}${p.nota ? " · " + esc(p.nota) : ""}</div>
+      <div class="note">${p.giorno ? "solo " + GIORNI_LUNGHI[p.giorno] + "-" + GIORNI_LUNGHI[p.giorno % 7 + 1] : "ogni notte"}${p.nota ? " · " + esc(p.nota) : ""}</div>
       ${turni.map(r => {
         const cur = assignedPerson(r), past = r.d1 < oggi;
         return `<div class="per-row"><span class="d">${wd(r.dd1)} ${fmtShort(r.dd1)}</span>${past ? `<span>${esc(whoLabel(r))}</span>` :
