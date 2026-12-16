@@ -246,7 +246,7 @@ details.sez > .in{padding:0 16px 16px;}
       <div class="filterbar">
         <div class="chiprow" id="chipRow"></div>
         <div class="togglewrap">
-          <span>Mostra solo i miei turni</span>
+          <span>Mostra solo i miei turni<br><small style="font-size:.68rem">(e quelli che posso prendere: cambi richiesti e turni liberi)</small></span>
           <div class="switch" id="toggleMiei" aria-pressed="false" role="switch" tabindex="0"></div>
         </div>
         <div class="togglewrap">
@@ -594,7 +594,11 @@ function renderList(){
   const list = document.getElementById("list");
   const filtered = rows.filter(r => {
     if(!showPassati && r.dd2 < today) return false;
-    if(soloMiei && me) return assignedPerson(r) === me;
+    if(soloMiei && me){
+      // I miei turni, piu quelli in cui qualcuno cerca un sostituto e gli infrasettimanali ancora liberi.
+      const q = openRequestFor(r.id);
+      return assignedPerson(r) === me || isFree(r) || (q && q.from !== me);
+    }
     if(activePerson === "Liberi") return isFree(r);
     if(activePerson !== "Tutti" && assignedPerson(r) !== activePerson) return false;
     return true;
