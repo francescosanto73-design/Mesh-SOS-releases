@@ -35,6 +35,9 @@ class Prefs(ctx: Context) {
     var seenInitialized: Boolean
         get() = sp.getBoolean("seen_init", false)
         set(v) = sp.edit().putBoolean("seen_init", v).apply()
+    var reminded: Set<String>
+        get() = sp.getStringSet("reminded", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("reminded", v).apply()
     var notifiedUpdate: Int
         get() = sp.getInt("notified_update", 0)
         set(v) = sp.edit().putInt("notified_update", v).apply()
@@ -150,12 +153,14 @@ object Updater {
 object Notifier {
     const val CH_CAMBI = "cambi"
     const val CH_UPDATE = "aggiornamenti"
+    const val CH_PROMEMORIA = "promemoria"
 
     fun createChannels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH_CAMBI, "Cambi turno", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CH_UPDATE, "Aggiornamenti app", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CH_PROMEMORIA, "Promemoria turni", NotificationManager.IMPORTANCE_DEFAULT))
     }
 
     fun show(ctx: Context, channel: String, id: Int, title: String, text: String) {

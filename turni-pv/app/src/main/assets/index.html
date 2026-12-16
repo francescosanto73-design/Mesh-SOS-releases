@@ -91,6 +91,7 @@ main{padding-bottom:48px;}
 .card.is-proposta{background:var(--propose-bg);}
 .card.is-past{opacity:.62;}
 .date-block{font-family:var(--mono); font-weight:700; font-size:1rem; min-width:64px; line-height:1.2;}
+.date-block .mo{display:block; font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; margin-top:1px;}
 .date-block .wd{display:block; font-size:.64rem; font-weight:600; color:var(--fg-muted); text-transform:uppercase;}
 .card-mid{flex:1; min-width:0;}
 .card-name{font-weight:700; font-size:.98rem; display:flex; align-items:center; gap:7px;}
@@ -296,6 +297,7 @@ function colorOf(name){
 }
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function parseD(s){ const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
+function monthsOf(r){ const a = r.dd1.getMonth(), b = r.dd2.getMonth(); return a === b ? MONTHS_SHORT[a] : MONTHS_SHORT[a]+"-"+MONTHS_SHORT[b]; }
 function wd(d){ return WD[(d.getDay()+6)%7]; }
 function fmtShort(d){ return d.getDate()+" "+MONTHS_SHORT[d.getMonth()]; }
 function ymdDash(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -468,7 +470,7 @@ function renderList(){
     const sub = tagsFor(r, true);
     html += `
       <div class="card ${r.proposta?"is-proposta":""} ${isToday?"is-today":""} ${isPast?"is-past":""}" data-i="${r.i}">
-        <div class="date-block mono">${r.dd1.getDate()}-${r.dd2.getDate()}<span class="wd">${wd(r.dd1)}-${wd(r.dd2)}</span></div>
+        <div class="date-block mono">${r.dd1.getDate()}-${r.dd2.getDate()}<span class="mo">${monthsOf(r)}</span><span class="wd">${wd(r.dd1)}-${wd(r.dd2)}</span></div>
         <div class="card-mid">
           <div class="card-name">${personDot(who)}${esc(who)}</div>
           ${sub.length ? `<div class="card-sub">${sub.join("")}</div>` : ""}
