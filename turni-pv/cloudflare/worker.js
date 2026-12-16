@@ -310,7 +310,8 @@ async function setRotazione(db, body) {
 
 // ------------------------------------------------------------------ turni infrasettimanali
 
-/** Aggiunge un periodo: un turno ogni settimana, dal giorno "giorno" (1=lun ... 7=dom) al successivo. */
+/** Aggiunge un periodo: un turno per ogni notte da "dal" ad "al" (giorno 0), oppure solo le notti di un giorno
+ *  della settimana (1=lun ... 7=dom). Ogni turno va dalla sera di quel giorno al giorno dopo. */
 async function addPeriodo(db, body) {
   const who = String(body.by ?? "");
   const segs = await segmenti(db);
@@ -322,7 +323,7 @@ async function addPeriodo(db, body) {
   if (dal > ymd(addDays(toDate(oggi()), 365))) throw new ApiError(400, "Il periodo deve iniziare entro un anno da oggi");
   if (al < dal) throw new ApiError(400, "La fine viene prima dell'inizio");
   if (al > ymd(addDays(toDate(dal), 366))) throw new ApiError(400, "Periodo troppo lungo (massimo un anno)");
-  if (!(giorno >= 1 && giorno <= 7)) throw new ApiError(400, "Giorno non valido");
+  if (!(Number.isInteger(giorno) && giorno >= 0 && giorno <= 7)) throw new ApiError(400, "Giorno non valido");
   const modo = body.assegnazione === "rotazione" ? "rotazione" : "liberi";
   const ordine = modo === "rotazione" ? (Array.isArray(body.ordine) && body.ordine.length ? body.ordine.map(String) : persone) : [];
   if (ordine.some((n) => !persone.includes(n))) throw new ApiError(400, "Nella rotazione c'e un nome che non e nella sequenza");
@@ -333,16 +334,17 @@ async function addPeriodo(db, body) {
   }
   const date = [];
   for (let d = toDate(dal); ymd(d) <= al; d = addDays(d, 1)) {
-    if (((d.getUTCDay() + 6) % 7) + 1 === giorno && !coperti.has(ymd(d))) date.push(ymd(d));
+    if ((giorno === 0 || ((d.getUTCDay() + 6) % 7) + 1 === giorno) && !coperti.has(ymd(d))) date.push(ymd(d));
   }
-  if (!date.length) throw new ApiError(400, "Nel periodo scelto non c'e nessun giorno libero di quel tipo");
+  if (!date.length) throw new ApiError(400, "Nel periodo scelto non c'e nessuna notte libera: sono gia tutte coperte");
+  if (date.length > 120) throw new ApiError(400, "Troppi turni in una volta (massimo 120): accorcia il periodo");
   const pid = newId();
   const stmts = [db.prepare("INSERT INTO periodi(id, dal, al, giorno, nota, creato_da, creato_il) VALUES(?, ?, ?, ?, ?, ?, ?)")
     .bind(pid, dal, al, giorno, nota, who || null, Date.now())];
   date.forEach((d1, i) => stmts.push(
     db.prepare("INSERT OR IGNORE INTO extra_turni(id, periodo, d1, d2, titolare) VALUES(?, ?, ?, ?, ?)")
       .bind("x" + d1, pid, d1, ymd(addDays(toDate(d1), 1)), ordine.length ? ordine[i % ordine.length] : null)));
-  const g = `${GIORNI[giorno]}-${GIORNI[giorno % 7 + 1]}`;
+  const g = giorno ? `${GIORNI[giorno]}-${GIORNI[giorno % 7 + 1]}` : "ogni notte";
   stmts.push(db.prepare(BUMP), evento(db, who, `Aggiunti ${date.length} turni infrasettimanali (${g}) dal ${labelFor(dal, al).replace("-", " al ")}` +
     (ordine.length ? `, a rotazione: ${ordine.join(", ")}` : ": sono liberi, chi può se ne prenda uno o più") + (nota ? `. ${nota}` : "")));
   await db.batch(stmts);
