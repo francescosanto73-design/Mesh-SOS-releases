@@ -554,9 +554,7 @@ function renderHero(){
       <div class="hero-who"><div class="hero-name">${isFree(next) ? "" : personDot(who,"margin-right:5px;")}${esc(who)}</div></div>
     </div>
     <div class="hero-tags">${tagsFor(next, false).join("")}</div>
-    <div class="card-actions" style="margin-top:10px;"><button class="btn quiet" data-cal="${esc(next.id)}">Aggiungi al calendario</button></div>
     ${mine}`;
-  hero.querySelectorAll("[data-cal]").forEach(b => b.addEventListener("click", onCalendar));
 }
 
 function renderList(){
@@ -576,7 +574,7 @@ function renderList(){
     const isPast = r.dd2 < today;
     const who = assignedPerson(r), free = !who;
     const openReq = openRequestFor(r.id);
-    const actions = free ? [] : [`<button class="btn quiet" data-cal="${esc(r.id)}">Calendario</button>`];
+    const actions = [];
     if(canAct && !isPast && free) actions.push(me ? `<button class="btn primary" data-action="take" data-id="${esc(r.id)}">Mi prendo questo turno</button>`
       : `<span class="note">Scegli chi sei, in alto, per prenderlo.</span>`);
     if(me && canAct && !isPast){
@@ -599,7 +597,6 @@ function renderList(){
   list.innerHTML = html;
   document.getElementById("btnMore").hidden = !rows.length;
   list.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onSwapAction));
-  list.querySelectorAll("[data-cal]").forEach(b => b.addEventListener("click", onCalendar));
 }
 
 function renderSummary(){
@@ -720,18 +717,6 @@ async function onSwapAction(e){
     showToast((r && r.data && r.data.error) || "Operazione non riuscita. Riprova.");
   }
   await refresh();
-}
-
-function onCalendar(e){
-  const r = rowsById[e.currentTarget.dataset.cal];
-  if(!r) return;
-  const who = whoLabel(r);
-  const bits = [];
-  if(r.fest) bits.push(`Festivita: ${r.fest}`);
-  if(r.tipo === "infrasettimanale") bits.push("Turno infrasettimanale.");
-  const details = bits.join("\n") || "Turno di guardia notturna/festiva.";
-  if(native) native.addToCalendar(`Turno PV - ${who}`, r.d1, ymdDash(addDays(r.dd2, 1)), details);
-  else showToast("Disponibile nell'app");
 }
 
 document.getElementById("whoami").addEventListener("change", e => {
