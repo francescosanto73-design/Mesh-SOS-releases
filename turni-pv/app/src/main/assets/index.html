@@ -116,7 +116,14 @@ main{padding-bottom:48px;}
 .sum-name{width:92px; font-size:.82rem; font-weight:700; display:flex; align-items:center; gap:6px; flex:0 0 auto;}
 .sum-bar-track{flex:1; height:10px; border-radius:5px; background:var(--surface-2); overflow:hidden;}
 .sum-bar-fill{height:100%; border-radius:5px;}
-.sum-count{font-family:var(--mono); font-weight:700; font-size:.82rem; width:28px; text-align:right;}
+.sum-bar-track{display:flex;}
+.sum-bar-fill.todo{opacity:.3; border-radius:0 5px 5px 0;}
+.sum-bar-fill.done{border-radius:5px 0 0 5px;}
+.sum-count{font-family:var(--mono); font-weight:700; font-size:.82rem; width:46px; text-align:right; flex:0 0 auto;}
+.sum-count.todo{color:var(--fg-muted); font-weight:600;}
+.sum-head{display:flex; justify-content:flex-end; gap:0; font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; color:var(--fg-muted); margin:-4px 0 8px;}
+.sum-head span{width:46px; text-align:right; white-space:nowrap;}
+.sum-total{border-top:1px solid var(--border); padding-top:10px; margin-top:4px;}
 .note{font-size:.78rem; color:var(--fg-muted); line-height:1.5; margin:0;}
 .note strong{color:var(--fg);}
 h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:var(--fg-muted); margin:0 0 10px;}
@@ -213,7 +220,7 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
         <h2 class="sec">Turni per persona</h2>
         <div class="yearrow" id="sumYears"></div>
         <div id="sumBars"></div>
-        <p class="note" style="margin-top:12px">Conta chi fa davvero il turno nell'anno scelto, cambi compresi.</p>
+        <p class="note" style="margin-top:12px">Per ogni persona: turni gia <strong>fatti</strong> e turni <strong>da fare</strong> nell'anno scelto, assegnati a chi li fa davvero (cambi accettati compresi). L'anno e quello del mese sotto cui il turno compare nel calendario.</p>
       </div>
       <div class="sum-card">
         <h2 class="sec">Legenda</h2>
@@ -364,7 +371,8 @@ let lastSync = null;
 let online = null;
 let me = cfg.me || null;
 let activePerson = "Tutti";
-let fino = null;             // fin dove caricare i turni (null = default del server)
+// Fin dove caricare i turni: almeno tutto l'anno prossimo, cosi il riepilogo dell'anno prossimo e completo.
+let fino = (new Date().getFullYear() + 2) + "-01-10";
 let sumYear = new Date().getFullYear();
 let rotDraft = null;        // sequenza in modifica nelle impostazioni
 let adminCode = null;       // codice impostazioni, solo finche le impostazioni restano aperte
@@ -528,20 +536,37 @@ function renderList(){
 
 function renderSummary(){
   const names = (state && state.persone) || [];
-  const years = [...new Set(rows.map(r => r.dd1.getFullYear()))].filter(y => y <= new Date().getFullYear() + 1);
+  // L'anno di un turno e quello del mese sotto cui compare nel calendario (es. 31 dic-1 gen sta in "Gennaio").
+  const yearOf = r => +(String(r.mese).match(/(\d{4})\s*$/) || [0, r.dd2.getFullYear()])[1];
+  const years = [...new Set(rows.map(yearOf))].sort().filter(y => y <= new Date().getFullYear() + 1);
   if(years.length && !years.includes(sumYear)) sumYear = years[years.length-1];
   const yr = document.getElementById("sumYears");
   yr.innerHTML = years.map(y => `<div class="chip" data-year="${y}" aria-pressed="${y===sumYear}">${y}</div>`).join("");
   yr.querySelectorAll(".chip").forEach(el => el.addEventListener("click", () => { sumYear = +el.dataset.year; renderSummary(); }));
-  const counts = Object.fromEntries(names.map(n => [n, 0]));
-  rows.filter(r => r.dd1.getFullYear() === sumYear).forEach(r => { const p = assignedPerson(r); if(p in counts) counts[p]++; });
-  const max = Math.max(1, ...Object.values(counts));
-  document.getElementById("sumBars").innerHTML = names.map(n => `
+  // Fatti: turni gia finiti (fino a ieri). Da fare: in corso o futuri.
+  const done = {}, todo = {};
+  const inYear = rows.filter(r => yearOf(r) === sumYear);
+  inYear.forEach(r => { const p = assignedPerson(r); const bag = r.dd2 < today ? done : todo; bag[p] = (bag[p] || 0) + 1; });
+  // Le persone della sequenza, piu chi ha fatto turni in quell'anno e non c'e piu (cosi i totali tornano).
+  const all = [...names, ...Object.keys({...done, ...todo}).filter(n => !names.includes(n))];
+  const tot = n => (done[n] || 0) + (todo[n] || 0);
+  const max = Math.max(1, ...all.map(tot));
+  const sd = Object.values(done).reduce((a, b) => a + b, 0), st = Object.values(todo).reduce((a, b) => a + b, 0);
+  document.getElementById("sumBars").innerHTML = all.length ? `
+    <div class="sum-head"><span>fatti</span><span>da fare</span></div>` + all.map(n => `
     <div class="sum-row">
       <div class="sum-name">${personDot(n)}${esc(n)}</div>
-      <div class="sum-bar-track"><div class="sum-bar-fill" style="width:${counts[n]/max*100}%; background:${colorOf(n)}"></div></div>
-      <div class="sum-count mono">${counts[n]}</div>
-    </div>`).join("") || `<div class="empty">Nessun dato.</div>`;
+      <div class="sum-bar-track">
+        <div class="sum-bar-fill done" style="width:${(done[n]||0)/max*100}%; background:${colorOf(n)}"></div>
+        <div class="sum-bar-fill todo" style="width:${(todo[n]||0)/max*100}%; background:${colorOf(n)}"></div>
+      </div>
+      <div class="sum-count mono">${done[n] || 0}</div>
+      <div class="sum-count todo mono">${todo[n] || 0}</div>
+    </div>`).join("") + `
+    <div class="sum-row sum-total">
+      <div class="sum-name">Totale</div><div class="sum-bar-track" style="background:none"></div>
+      <div class="sum-count mono">${sd}</div><div class="sum-count todo mono">${st}</div>
+    </div>` : `<div class="empty">Nessun dato.</div>`;
 }
 
 function renderSwapTab(){
