@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Converte seed.json (dati iniziali dei turni) in istruzioni SQL per Cloudflare D1.
 
-Uso: python3 seed_to_sql.py ../server/seed.json > seed.sql
+Uso: python3 seed_to_sql.py seed.json > seed.sql
 Stessa logica di import_seed() in turni_server.py.
 """
 import json

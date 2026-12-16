@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Il server Oracle puo essere raggiunto via http://IP:porta (senza HTTPS). -->
+<!-- Il server Turni PV (Cloudflare) si raggiunge solo in HTTPS: niente traffico in chiaro. -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors><certificates src="system" /></trust-anchors>
     </base-config>
 </network-security-config>

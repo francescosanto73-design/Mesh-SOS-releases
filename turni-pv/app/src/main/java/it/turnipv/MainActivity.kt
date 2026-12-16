@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** turnipv://config?server=http%3A%2F%2F1.2.3.4%3A8787&code=XYZ */
+    /** turnipv://config?server=https%3A%2F%2Fturni-pv.nome.workers.dev&code=XYZ (dal link di invito) */
     private fun handleConfigLink(intent: Intent?): Boolean {
         val u = intent?.data ?: return false
         if (u.scheme != "turnipv" || u.host != "config") return false

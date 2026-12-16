@@ -22,4 +22,4 @@ compilata da GitHub Actions ("Build Custode") a partire dal codice sorgente. Lic
 Formato database: KeePass (KDBX), compatibile con KeePassXC, KeePassDX e altri.
 
 ## Turni PV
-La cartella [`turni-pv/`](turni-pv/) contiene l'app Android dei turni con il servizio per la VM Oracle. Vedi `turni-pv/README.md`.
+La cartella [`turni-pv/`](turni-pv/) contiene l'app Android dei turni di famiglia, con il server su Cloudflare (Workers + D1). Vedi `turni-pv/README.md`.
