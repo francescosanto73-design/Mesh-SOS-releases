@@ -168,7 +168,8 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
 #setup select{width:100%; font:500 .92rem var(--sans); padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--fg);}
 .tag.infra{background:var(--surface-2); color:var(--fg); border:1px solid var(--border);}
 .tag.libero{background:var(--warn-bg); color:var(--warn); border:1px dashed var(--warn);}
-.card.is-libero{border-style:dashed; border-color:var(--warn);}
+.card.is-libero{border:2px dashed var(--warn); background:var(--warn-bg);}
+.card.is-libero .card-name{color:var(--warn);}
 .saldo{display:flex; align-items:center; gap:8px; font-size:.84rem; padding:7px 0; border-bottom:1px solid var(--border);}
 .saldo:last-child{border-bottom:0;}
 .saldo .n{margin-left:auto; font-family:var(--mono); font-weight:700;}
@@ -176,6 +177,13 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
 .ev{font-size:.8rem; padding:8px 0; border-bottom:1px solid var(--border);}
 .ev:last-child{border-bottom:0;}
 .ev .t{font-size:.68rem; color:var(--fg-muted); font-family:var(--mono);}
+#saldiBox{margin-top:28px; padding-top:14px; border-top:1px solid var(--border);}
+#saldiBox h3{font-size:.95rem; margin:0 0 6px;}
+.bil{display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--border); font-size:.86rem;}
+.bil:last-child{border-bottom:0;}
+.bil .nm{flex:1; font-weight:700;}
+.bil .v{font-family:var(--mono); font-weight:700;}
+.bil .v.pos{color:var(--accent);} .bil .v.neg{color:var(--err);} .bil .v.zero{color:var(--fg-muted); font-weight:500;}
 #perBox{margin-top:28px; padding-top:14px; border-top:1px solid var(--border);}
 #perBox h3{font-size:.95rem; margin:0 0 6px;}
 .two{display:flex; gap:8px;} .two > div{flex:1; min-width:0;}
@@ -296,6 +304,13 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
       <p class="note" id="rotPreview" style="margin-top:8px"></p>
       <div class="row"><button class="btn primary" id="btnRotSave">Salva sequenza</button></div>
       <div class="msg" id="rotMsg"></div>
+    </div>
+    <div id="saldiBox" hidden>
+      <h3>Crediti e debiti di tutti</h3>
+      <p class="note">Bilancio di ognuno con i cambi accettati: <strong>+</strong> = turni che gli altri gli devono, <strong>−</strong> = turni che deve agli altri.</p>
+      <div class="per" id="bilList"></div>
+      <p class="note" style="margin-top:14px"><strong>Chi deve a chi</strong></p>
+      <div class="per" id="bilPairs"></div>
     </div>
     <div id="perBox" hidden>
       <h3>Turni infrasettimanali</h3>
@@ -793,6 +808,23 @@ function openSetup(first, msg){
   m.textContent = msg || ""; m.className = "msg" + (msg ? " err" : "");
   openRotEditor();
   openPerEditor();
+  renderBilancio();
+}
+function renderBilancio(){
+  const box = document.getElementById("saldiBox");
+  box.hidden = !(cfgOk() && state && adminCode);
+  if(box.hidden) return;
+  const saldi = state.saldi || [], net = {};
+  (state.persone || []).forEach(n => net[n] = 0);
+  saldi.forEach(x => { net[x.a] = (net[x.a] || 0) + x.turni; net[x.deve] = (net[x.deve] || 0) - x.turni; });
+  const turni = n => Math.abs(n) === 1 ? "1 turno" : Math.abs(n) + " turni";
+  document.getElementById("bilList").innerHTML = Object.keys(net).sort((a, b) => net[b] - net[a]).map(n => `
+    <div class="bil">${personDot(n)}<span class="nm">${esc(n)}</span>
+      <span class="note">${net[n] > 0 ? "credito di " + turni(net[n]) : net[n] < 0 ? "debito di " + turni(net[n]) : "in pari"}</span>
+      <span class="v ${net[n] > 0 ? "pos" : net[n] < 0 ? "neg" : "zero"}">${net[n] > 0 ? "+" : net[n] < 0 ? "−" : ""}${Math.abs(net[n])}</span></div>`).join("");
+  document.getElementById("bilPairs").innerHTML = saldi.length ? [...saldi].sort((x, y) => y.turni - x.turni).map(x => `
+    <div class="bil">${personDot(x.deve)}<span class="nm">${esc(x.deve)} deve ${turni(x.turni)} a ${esc(x.a)}</span></div>`).join("")
+    : `<p class="note">Tutto in pari: nessuno deve turni a nessuno.</p>`;
 }
 
 // ---------------------------------------------------------------------

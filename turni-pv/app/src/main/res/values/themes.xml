@@ -2,7 +2,8 @@
     <style name="Theme.TurniPV" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">#F4F1EC</item>
+        <!-- Android 8.0: i tasti in basso sono sempre bianchi, quindi barra scura. -->
+        <item name="android:navigationBarColor">#211F1A</item>
         <item name="android:windowBackground">@color/bg</item>
     </style>
     <color name="bg">#F4F1EC</color>
