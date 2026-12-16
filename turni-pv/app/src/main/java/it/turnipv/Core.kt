@@ -35,6 +35,10 @@ class Prefs(ctx: Context) {
     var seenInitialized: Boolean
         get() = sp.getBoolean("seen_init", false)
         set(v) = sp.edit().putBoolean("seen_init", v).apply()
+    /** Id dell'ultima novita gia vista/notificata (-1: mai controllato). */
+    var lastEvent: Long
+        get() = sp.getLong("last_event", -1L)
+        set(v) = sp.edit().putLong("last_event", v).apply()
     var reminded: Set<String>
         get() = sp.getStringSet("reminded", emptySet()) ?: emptySet()
         set(v) = sp.edit().putStringSet("reminded", v).apply()

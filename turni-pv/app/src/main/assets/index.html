@@ -166,6 +166,29 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
 #rotAdd{display:flex; gap:6px; margin-top:8px;}
 #rotAdd input{flex:1;}
 #setup select{width:100%; font:500 .92rem var(--sans); padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--fg);}
+.tag.infra{background:var(--surface-2); color:var(--fg); border:1px solid var(--border);}
+.tag.libero{background:var(--warn-bg); color:var(--warn); border:1px dashed var(--warn);}
+.card.is-libero{border-style:dashed; border-color:var(--warn);}
+.saldo{display:flex; align-items:center; gap:8px; font-size:.84rem; padding:7px 0; border-bottom:1px solid var(--border);}
+.saldo:last-child{border-bottom:0;}
+.saldo .n{margin-left:auto; font-family:var(--mono); font-weight:700;}
+.saldo.mine{font-weight:700;}
+.ev{font-size:.8rem; padding:8px 0; border-bottom:1px solid var(--border);}
+.ev:last-child{border-bottom:0;}
+.ev .t{font-size:.68rem; color:var(--fg-muted); font-family:var(--mono);}
+#perBox{margin-top:28px; padding-top:14px; border-top:1px solid var(--border);}
+#perBox h3{font-size:.95rem; margin:0 0 6px;}
+.two{display:flex; gap:8px;} .two > div{flex:1; min-width:0;}
+.per{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px; margin-top:10px;}
+.per-head{display:flex; align-items:baseline; gap:8px;}
+.per-head b{flex:1;}
+.per-row{display:flex; align-items:center; gap:8px; margin-top:6px; font-size:.82rem;}
+.per-row .d{font-family:var(--mono); font-weight:700; width:118px; flex:0 0 auto;}
+#setup .per-row select{padding:6px 8px; font-size:.82rem;}
+.checks{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+.checks label{display:flex!important; align-items:center; gap:5px; margin:0!important; font-size:.8rem!important; color:var(--fg)!important;
+  background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:5px 8px;}
+#setup .checks input{width:auto;}
 #toastWrap{position:fixed; left:0; right:0; bottom:0; z-index:50; display:flex; flex-direction:column; align-items:center; gap:8px;
   padding:0 16px 16px; pointer-events:none;}
 .toast{background:var(--fg); color:var(--bg); font-size:.82rem; font-weight:600; padding:10px 16px; border-radius:10px; box-shadow:var(--shadow);
@@ -227,17 +250,22 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
         <p class="note">
           <span class="tag festivo">festivita</span> giorno festivo &nbsp;&middot;&nbsp;
           <span class="tag cambio">cambio</span> turno fatto da un altro al posto di chi era in sequenza &nbsp;&middot;&nbsp;
-          <span class="tag open-req">richiesta cambio aperta</span> qualcuno cerca chi lo sostituisca
+          <span class="tag open-req">richiesta cambio aperta</span> qualcuno cerca chi lo sostituisca &nbsp;&middot;&nbsp;
+          <span class="tag infra">infrasettimanale</span> turno in un giorno feriale, aggiunto dalle impostazioni &nbsp;&middot;&nbsp;
+          <span class="tag libero">libero</span> nessuno l'ha ancora preso
         </p>
       </div>
     </div>
 
     <div id="view-swap" hidden>
       <div class="swap-card" id="swapStatusCard"></div>
+      <div class="swap-card" id="saldiCard"></div>
       <h2 class="sec" style="margin-top:4px;">Richieste aperte</h2>
       <div id="swapOpenList"></div>
       <h2 class="sec" style="margin-top:16px;">Storico</h2>
       <div id="swapHistList"></div>
+      <h2 class="sec" style="margin-top:16px;">Novità</h2>
+      <div class="swap-card" id="eventiList"></div>
     </div>
   </main>
 </div>
@@ -268,6 +296,33 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
       <p class="note" id="rotPreview" style="margin-top:8px"></p>
       <div class="row"><button class="btn primary" id="btnRotSave">Salva sequenza</button></div>
       <div class="msg" id="rotMsg"></div>
+    </div>
+    <div id="perBox" hidden>
+      <h3>Turni infrasettimanali</h3>
+      <p class="note">Aggiungi i turni di un giorno feriale per un periodo (es. ogni mercoledì-giovedì d'estate). Puoi assegnarli a rotazione
+        oppure lasciarli <strong>liberi</strong>: ognuno potra prenderne uno o piu dal calendario. Tutti ricevono una notifica.</p>
+      <div class="two">
+        <div><label for="perDal">Dal</label><input id="perDal" type="date"></div>
+        <div><label for="perAl">Al</label><input id="perAl" type="date"></div>
+      </div>
+      <label for="perGiorno">Turno della notte tra</label>
+      <select id="perGiorno">
+        <option value="1">lunedi e martedi</option><option value="2">martedi e mercoledi</option>
+        <option value="3" selected>mercoledi e giovedi</option><option value="4">giovedi e venerdi</option>
+        <option value="5">venerdi e sabato</option><option value="7">domenica e lunedi</option>
+      </select>
+      <label for="perModo">Chi li copre</label>
+      <select id="perModo">
+        <option value="liberi">Liberi: chi vuole se li prende</option>
+        <option value="rotazione">A rotazione tra le persone scelte</option>
+      </select>
+      <div class="checks" id="perChi" hidden></div>
+      <label for="perNota">Nota (facoltativa)</label>
+      <input id="perNota" maxlength="120" placeholder="es. estate, ferie di …">
+      <p class="note" id="perPreview" style="margin-top:8px"></p>
+      <div class="row"><button class="btn primary" id="btnPerAdd">Aggiungi periodo</button></div>
+      <div class="msg" id="perMsg"></div>
+      <div id="perList"></div>
     </div>
     <div class="ver" id="verBox">
       <p class="note">Versione installata: <strong class="mono" id="verName"></strong></p>
@@ -371,6 +426,7 @@ let lastSync = null;
 let online = null;
 let me = cfg.me || null;
 let activePerson = "Tutti";
+let perDraft = null;        // persone scelte per la rotazione di un nuovo periodo
 // Fin dove caricare i turni: almeno tutto l'anno prossimo, cosi il riepilogo dell'anno prossimo e completo.
 let fino = (new Date().getFullYear() + 2) + "-01-10";
 let sumYear = new Date().getFullYear();
@@ -389,12 +445,16 @@ try{
 function setState(s){
   state = s;
   rows = (s.turni || []).map((r,i) => ({...r, i, dd1: parseD(r.d1), dd2: parseD(r.d2)}));
-  rowsById = {}; rows.forEach(r => rowsById[r.d1] = r);
+  rowsById = {}; rows.forEach(r => { if(!r.id) r.id = r.d1; rowsById[r.id] = r; });
 }
 const overrides = () => (state && state.overrides) || {};
 const requests = () => (state && state.requests) || [];
-function effectiveCam(r){ const ov = overrides()[r.d1]; return ov ? ov.newHolder : r.cam; }
-function assignedPerson(r){ return effectiveCam(r) || r.tit; }
+function effectiveCam(r){ const ov = overrides()[r.id]; return ov ? ov.newHolder : r.cam; }
+function assignedPerson(r){ return effectiveCam(r) || r.tit || ""; }
+const isFree = r => !assignedPerson(r);
+const whoLabel = r => assignedPerson(r) || "Libero";
+const eventi = () => (state && state.eventi) || [];
+const maxEvento = () => eventi().reduce((m, e) => Math.max(m, e.id), 0);
 function openRequestFor(id){ return requests().find(q => q.shift_id === id && q.status === "open"); }
 
 // ---------------------------------------------------------------------
@@ -406,7 +466,7 @@ async function refresh(){
   if(refreshing) return;
   refreshing = true;
   try{
-    const prevIds = new Set(requests().map(q => q.id));
+    const prevEv = maxEvento();
     const r = await api("GET", "/api/state" + (fino ? "?fino=" + fino : ""));
     if(r.status === 200 && r.data){
       const hadState = !!state;
@@ -416,8 +476,7 @@ async function refresh(){
       try{ localStorage.setItem("turnipv_state", JSON.stringify({state: r.data, at: lastSync})); }catch(e){}
       if(native) native.markSeen(r.raw);
       if(hadState){
-        requests().filter(q => !prevIds.has(q.id) && q.status === "open" && q.from !== me)
-          .forEach(q => showToast(`Nuova richiesta: ${q.from} cede il turno del ${q.shift_label}` + (q.nota ? ` — "${q.nota}"` : "")));
+        eventi().filter(e => e.id > prevEv && e.autore !== me).reverse().slice(-3).forEach(e => showToast(e.testo));
       }
     } else if(r.status === 401){
       online = false;
@@ -457,8 +516,10 @@ function renderWhoami(){
 
 function buildChips(){
   const names = ["Tutti", ...((state && state.persone) || [])];
+  if(rows.some(r => isFree(r) && r.dd2 >= today)) names.push("Liberi");
   const row = document.getElementById("chipRow");
-  row.innerHTML = names.map(n => `<div class="chip" data-name="${esc(n)}" aria-pressed="${n===activePerson}">${n==="Tutti"?"":personDot(n)}${esc(n)}</div>`).join("");
+  if(!names.includes(activePerson)) activePerson = "Tutti";
+  row.innerHTML = names.map(n => `<div class="chip" data-name="${esc(n)}" aria-pressed="${n===activePerson}">${n==="Tutti"||n==="Liberi"?"":personDot(n)}${esc(n)}</div>`).join("");
   row.querySelectorAll(".chip").forEach(el => el.addEventListener("click", () => { activePerson = el.dataset.name; renderCal(); }));
 }
 
@@ -466,8 +527,10 @@ function tagsFor(r, full){
   const cam = effectiveCam(r);
   const t = [];
   if(r.fest) t.push(`<span class="tag festivo">${esc(full ? r.fest : r.fest.split(";")[0].trim())}</span>`);
-  if(cam) t.push(`<span class="tag cambio">cambio: ${esc(cam)} al posto di ${esc(r.tit)}</span>`);
-  if(openRequestFor(r.d1)) t.push(`<span class="tag open-req">richiesta cambio aperta</span>`);
+  if(r.tipo === "infrasettimanale") t.push(`<span class="tag infra">infrasettimanale</span>`);
+  if(isFree(r)) t.push(`<span class="tag libero">libero: chi lo prende?</span>`);
+  if(cam && r.tit) t.push(`<span class="tag cambio">cambio: ${esc(cam)} al posto di ${esc(r.tit)}</span>`);
+  if(openRequestFor(r.id)) t.push(`<span class="tag open-req">richiesta cambio aperta</span>`);
   return t;
 }
 
@@ -476,7 +539,7 @@ function renderHero(){
   if(!rows.length){ hero.innerHTML = `<div class="empty">${cfgOk() ? "Caricamento turni…" : "App non ancora collegata al server."}</div>`; return; }
   const cur = rows.find(r => today >= r.dd1 && today <= r.dd2);
   const next = cur || rows.find(r => r.dd1 > today) || rows[rows.length-1];
-  const who = assignedPerson(next);
+  const who = whoLabel(next);
   let mine = "";
   if(me){
     const m = rows.find(r => r.dd2 >= today && assignedPerson(r) === me);
@@ -486,10 +549,10 @@ function renderHero(){
     <div class="hero-label">${cur ? "Turno in corso" : "Prossimo turno"}</div>
     <div class="hero-main">
       <div class="hero-dates mono">${fmtShort(next.dd1)} &ndash; ${fmtShort(next.dd2)}<small>${wd(next.dd1)}-${wd(next.dd2)} &middot; ${esc(next.mese)}</small></div>
-      <div class="hero-who"><div class="hero-name">${personDot(who,"margin-right:5px;")}${esc(who)}</div></div>
+      <div class="hero-who"><div class="hero-name">${isFree(next) ? "" : personDot(who,"margin-right:5px;")}${esc(who)}</div></div>
     </div>
     <div class="hero-tags">${tagsFor(next, false).join("")}</div>
-    <div class="card-actions" style="margin-top:10px;"><button class="btn quiet" data-cal="${next.d1}">Aggiungi al calendario</button></div>
+    <div class="card-actions" style="margin-top:10px;"><button class="btn quiet" data-cal="${esc(next.id)}">Aggiungi al calendario</button></div>
     ${mine}`;
   hero.querySelectorAll("[data-cal]").forEach(b => b.addEventListener("click", onCalendar));
 }
@@ -498,6 +561,7 @@ function renderList(){
   const list = document.getElementById("list");
   const filtered = rows.filter(r => {
     if(!showPassati && r.dd2 < today) return false;
+    if(activePerson === "Liberi") return isFree(r);
     if(activePerson !== "Tutti" && assignedPerson(r) !== activePerson) return false;
     return true;
   });
@@ -508,23 +572,25 @@ function renderList(){
     if(r.mese !== lastMese){ html += `<div class="month-head">${esc(r.mese)}</div>`; lastMese = r.mese; }
     const isToday = today >= r.dd1 && today <= r.dd2;
     const isPast = r.dd2 < today;
-    const who = assignedPerson(r);
-    const openReq = openRequestFor(r.d1);
-    const actions = [`<button class="btn quiet" data-cal="${r.d1}">Calendario</button>`];
+    const who = assignedPerson(r), free = !who;
+    const openReq = openRequestFor(r.id);
+    const actions = free ? [] : [`<button class="btn quiet" data-cal="${esc(r.id)}">Calendario</button>`];
+    if(canAct && !isPast && free) actions.push(me ? `<button class="btn primary" data-action="take" data-id="${esc(r.id)}">Mi prendo questo turno</button>`
+      : `<span class="note">Scegli chi sei, in alto, per prenderlo.</span>`);
     if(me && canAct && !isPast){
-      if(!openReq && who === me) actions.push(`<button class="btn" data-action="request" data-id="${r.d1}">Chiedi il cambio</button>`);
+      if(!openReq && who === me) actions.push(`<button class="btn" data-action="request" data-id="${esc(r.id)}">Chiedi il cambio</button>`);
       if(openReq && openReq.from === me) actions.push(`<button class="btn quiet" data-action="cancel" data-id="${esc(openReq.id)}">Annulla richiesta</button>`);
       if(openReq && openReq.from !== me) actions.push(`<button class="btn primary" data-action="accept" data-id="${esc(openReq.id)}">Prendi tu questo turno</button>`);
     }
     const sub = tagsFor(r, true);
     html += `
-      <div class="card ${isToday?"is-today":""} ${isPast?"is-past":""}" data-i="${r.i}">
+      <div class="card ${isToday?"is-today":""} ${isPast?"is-past":""} ${free?"is-libero":""}" data-i="${r.i}">
         <div class="date-block mono">${r.dd1.getDate()}-${r.dd2.getDate()}<span class="mo">${monthsOf(r)}</span><span class="wd">${wd(r.dd1)}-${wd(r.dd2)}</span></div>
         <div class="card-mid">
-          <div class="card-name">${personDot(who)}${esc(who)}</div>
+          <div class="card-name">${free ? "" : personDot(who)}${esc(whoLabel(r))}</div>
           ${sub.length ? `<div class="card-sub">${sub.join("")}</div>` : ""}
           ${openReq && openReq.nota ? `<div class="req-note">${esc(openReq.from)}: “${esc(openReq.nota)}”</div>` : ""}
-          <div class="card-actions">${actions.join("")}</div>
+          ${actions.length ? `<div class="card-actions">${actions.join("")}</div>` : ""}
         </div>
       </div>`;
   }
@@ -546,16 +612,17 @@ function renderSummary(){
   // Fatti: turni gia finiti (fino a ieri). Da fare: in corso o futuri.
   const done = {}, todo = {};
   const inYear = rows.filter(r => yearOf(r) === sumYear);
-  inYear.forEach(r => { const p = assignedPerson(r); const bag = r.dd2 < today ? done : todo; bag[p] = (bag[p] || 0) + 1; });
+  inYear.forEach(r => { const p = assignedPerson(r) || "Liberi"; const bag = r.dd2 < today ? done : todo; bag[p] = (bag[p] || 0) + 1; });
   // Le persone della sequenza, piu chi ha fatto turni in quell'anno e non c'e piu (cosi i totali tornano).
-  const all = [...names, ...Object.keys({...done, ...todo}).filter(n => !names.includes(n))];
+  const all = [...names, ...Object.keys({...done, ...todo}).filter(n => !names.includes(n) && n !== "Liberi")];
+  if(done.Liberi || todo.Liberi) all.push("Liberi");
   const tot = n => (done[n] || 0) + (todo[n] || 0);
   const max = Math.max(1, ...all.map(tot));
   const sd = Object.values(done).reduce((a, b) => a + b, 0), st = Object.values(todo).reduce((a, b) => a + b, 0);
   document.getElementById("sumBars").innerHTML = all.length ? `
     <div class="sum-head"><span>fatti</span><span>da fare</span></div>` + all.map(n => `
     <div class="sum-row">
-      <div class="sum-name">${personDot(n)}${esc(n)}</div>
+      <div class="sum-name">${n === "Liberi" ? "" : personDot(n)}${n === "Liberi" ? "<i>Liberi</i>" : esc(n)}</div>
       <div class="sum-bar-track">
         <div class="sum-bar-fill done" style="width:${(done[n]||0)/max*100}%; background:${colorOf(n)}"></div>
         <div class="sum-bar-fill todo" style="width:${(todo[n]||0)/max*100}%; background:${colorOf(n)}"></div>
@@ -598,6 +665,19 @@ function renderSwapTab(){
       ${q.nota ? `<div class="req-note">“${esc(q.nota)}”</div>` : ""}
     </div>`).join("") : `<div class="empty">Ancora nessuno storico.</div>`;
 
+  const saldi = (state && state.saldi) || [];
+  const mio = s => me && (s.deve === me || s.a === me);
+  const ord = [...saldi].sort((x, y) => (mio(y) ? 1 : 0) - (mio(x) ? 1 : 0) || y.turni - x.turni);
+  document.getElementById("saldiCard").innerHTML = `<h2 class="sec">Saldo dei cambi</h2>` + (ord.length ? ord.map(s => `
+    <div class="saldo ${mio(s) ? "mine" : ""}">${personDot(s.deve)}<span>${s.deve === me ? "Tu devi" : esc(s.deve) + " deve"}
+      ${s.turni === 1 ? "un turno" : s.turni + " turni"} a ${s.a === me ? "te" : esc(s.a)}</span><span class="n">${s.turni}</span></div>`).join("")
+    : `<p class="note">Tutto in pari: nessuno deve turni a nessuno.</p>`) +
+    `<p class="note" style="margin-top:8px">Ogni cambio accettato: chi cede il turno ne deve uno a chi lo prende. Un cambio in senso opposto tra le stesse due persone azzera il debito.</p>`;
+  const ev = eventi();
+  document.getElementById("eventiList").innerHTML = ev.length ? ev.slice(0, 25).map(e => `
+    <div class="ev"><div class="t">${new Date(e.ts).toLocaleString("it-IT", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}</div>${esc(e.testo)}</div>`).join("")
+    : `<p class="note">Ancora nessuna novità.</p>`;
+
   document.getElementById("view-swap").querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onSwapAction));
 }
 
@@ -623,10 +703,16 @@ async function onSwapAction(e){
     if(nota === null){ btn.disabled = false; return; }
     r = await api("POST", "/api/requests", {shift_id: id, from: me, nota});
   }
+  else if(action === "take"){
+    const t = rowsById[id];
+    const okk = await ask("Prendi questo turno?", `Turno infrasettimanale del ${t ? fmtShort(t.dd1) + " – " + fmtShort(t.dd2) : id}: sarà tuo e lo vedranno tutti.`, {ok: "Lo prendo io"});
+    if(!okk){ btn.disabled = false; return; }
+    r = await api("POST", `/api/turni/${encodeURIComponent(id)}/prendi`, {by: me});
+  }
   else if(action === "cancel") r = await api("POST", `/api/requests/${encodeURIComponent(id)}/cancel`, {by: me});
   else if(action === "accept") r = await api("POST", `/api/requests/${encodeURIComponent(id)}/accept`, {by: me});
   if(r && r.status === 200){
-    showToast(action === "request" ? "Richiesta di cambio pubblicata." :
+    showToast(action === "take" ? "Il turno è tuo." : action === "request" ? "Richiesta di cambio pubblicata." :
               action === "cancel" ? "Richiesta annullata." : `Hai preso il turno del ${r.data.shift_label}.`);
   } else {
     showToast((r && r.data && r.data.error) || "Operazione non riuscita. Riprova.");
@@ -637,9 +723,10 @@ async function onSwapAction(e){
 function onCalendar(e){
   const r = rowsById[e.currentTarget.dataset.cal];
   if(!r) return;
-  const who = assignedPerson(r);
+  const who = whoLabel(r);
   const bits = [];
   if(r.fest) bits.push(`Festivita: ${r.fest}`);
+  if(r.tipo === "infrasettimanale") bits.push("Turno infrasettimanale.");
   const details = bits.join("\n") || "Turno di guardia notturna/festiva.";
   if(native) native.addToCalendar(`Turno PV - ${who}`, r.d1, ymdDash(addDays(r.dd2, 1)), details);
   else showToast("Disponibile nell'app");
@@ -718,6 +805,7 @@ function openSetup(first, msg){
   const m = document.getElementById("setupMsg");
   m.textContent = msg || ""; m.className = "msg" + (msg ? " err" : "");
   openRotEditor();
+  openPerEditor();
 }
 
 // ---------------------------------------------------------------------
@@ -731,7 +819,7 @@ function openRotEditor(){
   rotDraft = [...segs[segs.length-1].ordine];
   const oggi = state.oggi || ymdDash(today);
   const sel = document.getElementById("rotDal");
-  sel.innerHTML = rows.filter(r => r.d1 >= oggi && r.d1 >= segs[0].dal).slice(0, 60)
+  sel.innerHTML = rows.filter(r => r.id === r.d1 && r.d1 >= oggi && r.d1 >= segs[0].dal).slice(0, 60)
     .map(r => `<option value="${r.d1}">${fmtShort(r.dd1)} – ${fmtShort(r.dd2)} ${r.dd2.getFullYear()} (${wd(r.dd1)}-${wd(r.dd2)})${r.fest ? " · " + esc(r.fest) : ""}</option>`).join("");
   document.getElementById("rotMsg").textContent = "";
   renderRot();
@@ -776,10 +864,107 @@ document.getElementById("btnRotSave").addEventListener("click", async () => {
   if(!okk) return;
   m.textContent = "Salvataggio…"; m.className = "msg";
   const r = await api("POST", "/api/rotazione", {dal: sel.value, ordine: rotDraft, by: me, admin: adminCode});
-  if(r.status === 200){ m.textContent = "Sequenza salvata."; m.className = "msg ok"; await refresh(); openRotEditor();
+  if(r.status === 200){ m.textContent = "Sequenza salvata."; m.className = "msg ok"; await refresh(); openRotEditor(); openPerEditor();
     document.getElementById("rotMsg").textContent = "Sequenza salvata."; document.getElementById("rotMsg").className = "msg ok"; }
   else { m.textContent = (r.data && r.data.error) || "Salvataggio non riuscito."; m.className = "msg err"; }
 });
+// ---------------------------------------------------------------------
+// Turni infrasettimanali (solo amministratore)
+// ---------------------------------------------------------------------
+const GIORNI_LUNGHI = ["", "lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"];
+function perMsg(t, cls){ const m = document.getElementById("perMsg"); m.textContent = t; m.className = "msg" + (cls ? " " + cls : ""); }
+function openPerEditor(){
+  const box = document.getElementById("perBox");
+  box.hidden = !(cfgOk() && state && adminCode);
+  if(box.hidden) return;
+  const oggi = state.oggi || ymdDash(today);
+  ["perDal","perAl"].forEach(id => { const el = document.getElementById(id); el.min = oggi; if(!el.value || el.value < oggi) el.value = ""; });
+  perDraft = [...(state.persone || [])];
+  perMsg("");
+  renderPerChi(); renderPerPreview(); renderPerList();
+}
+function renderPerChi(){
+  const box = document.getElementById("perChi");
+  box.hidden = document.getElementById("perModo").value !== "rotazione";
+  box.innerHTML = (state.persone || []).map(n => `<label><input type="checkbox" value="${esc(n)}" ${perDraft.includes(n) ? "checked" : ""}>${personDot(n)}${esc(n)}</label>`).join("");
+  box.querySelectorAll("input").forEach(c => c.addEventListener("change", () => {
+    perDraft = (state.persone || []).filter(n => box.querySelector(`input[value="${CSS.escape(n)}"]`).checked);
+    renderPerPreview();
+  }));
+}
+function perDates(){
+  const dal = document.getElementById("perDal").value, al = document.getElementById("perAl").value;
+  const g = +document.getElementById("perGiorno").value;
+  if(!dal || !al || al < dal) return null;
+  const out = [];
+  for(let d = parseD(dal); ymdDash(d) <= al && out.length < 60; d = addDays(d, 1)) if(((d.getDay() + 6) % 7) + 1 === g) out.push(d);
+  return out;
+}
+function renderPerPreview(){
+  const p = document.getElementById("perPreview"), ds = perDates();
+  const g = +document.getElementById("perGiorno").value, rot = document.getElementById("perModo").value === "rotazione";
+  if(!ds){ p.textContent = "Scegli le date di inizio e fine."; return; }
+  if(!ds.length){ p.textContent = "Nel periodo scelto non c'e nessun " + GIORNI_LUNGHI[g] + "."; return; }
+  p.innerHTML = `Circa <strong>${ds.length}</strong> turn${ds.length === 1 ? "o" : "i"} (${GIORNI_LUNGHI[g]}-${GIORNI_LUNGHI[g % 7 + 1]}), dal ${fmtShort(ds[0])} al ${fmtShort(ds[ds.length-1])}. ` +
+    (rot ? (perDraft.length ? `A rotazione: ${perDraft.map(esc).join(", ")}.` : "Scegli almeno una persona.") : "Saranno liberi: chi vuole se li prende.") +
+    ` I giorni gia coperti da un turno del weekend o festivo vengono saltati.`;
+}
+["perDal","perAl","perGiorno"].forEach(id => document.getElementById(id).addEventListener("change", renderPerPreview));
+document.getElementById("perModo").addEventListener("change", () => { renderPerChi(); renderPerPreview(); });
+document.getElementById("btnPerAdd").addEventListener("click", async () => {
+  if(!me) return perMsg("Scegli prima chi sei (\"Tu sei\", in alto).", "err");
+  const dal = document.getElementById("perDal").value, al = document.getElementById("perAl").value;
+  const ds = perDates();
+  if(!ds) return perMsg("Scegli le date di inizio e fine (la fine dopo l'inizio).", "err");
+  if(!ds.length) return perMsg("Nel periodo non c'e nessun giorno di quel tipo.", "err");
+  const modo = document.getElementById("perModo").value;
+  if(modo === "rotazione" && !perDraft.length) return perMsg("Scegli almeno una persona per la rotazione.", "err");
+  const okk = await ask("Aggiungere il periodo?", document.getElementById("perPreview").textContent + " Tutti riceveranno una notifica.", {ok: "Aggiungi"});
+  if(!okk) return;
+  perMsg("Salvataggio…");
+  const r = await api("POST", "/api/periodi", {dal, al, giorno: +document.getElementById("perGiorno").value, assegnazione: modo,
+    ordine: modo === "rotazione" ? perDraft : [], nota: document.getElementById("perNota").value.trim(), by: me, admin: adminCode});
+  if(r.status === 200){
+    await refresh(); openPerEditor();
+    document.getElementById("perNota").value = "";
+    perMsg(`Aggiunti ${r.data.turni} turni.`, "ok");
+  } else perMsg((r.data && r.data.error) || "Salvataggio non riuscito.", "err");
+});
+function renderPerList(){
+  const list = document.getElementById("perList");
+  const per = (state.periodi || []);
+  const people = state.persone || [];
+  const oggi = state.oggi || ymdDash(today);
+  list.innerHTML = per.length ? `<h2 class="sec" style="margin-top:16px;">Periodi inseriti</h2>` + per.map(p => {
+    const turni = rows.filter(r => r.periodo === p.id);
+    return `<div class="per">
+      <div class="per-head"><b>${fmtShort(parseD(p.dal))} – ${fmtShort(parseD(p.al))} ${parseD(p.al).getFullYear()}</b>
+        <button class="btn quiet" data-perdel="${esc(p.id)}">Elimina</button></div>
+      <div class="note">${GIORNI_LUNGHI[p.giorno]}-${GIORNI_LUNGHI[p.giorno % 7 + 1]}${p.nota ? " · " + esc(p.nota) : ""}</div>
+      ${turni.map(r => {
+        const cur = assignedPerson(r), past = r.d1 < oggi;
+        return `<div class="per-row"><span class="d">${wd(r.dd1)} ${fmtShort(r.dd1)}</span>${past ? `<span>${esc(whoLabel(r))}</span>` :
+          `<select data-assegna="${esc(r.id)}"><option value="">Libero</option>${[...new Set([...people, cur].filter(Boolean))].map(n =>
+            `<option value="${esc(n)}" ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`}</div>`;
+      }).join("")}
+    </div>`;
+  }).join("") : "";
+  list.querySelectorAll("[data-assegna]").forEach(sel => sel.addEventListener("change", async () => {
+    if(!me){ perMsg("Scegli prima chi sei (\"Tu sei\", in alto).", "err"); renderPerList(); return; }
+    sel.disabled = true;
+    const r = await api("POST", `/api/turni/${encodeURIComponent(sel.dataset.assegna)}/assegna`, {titolare: sel.value || null, by: me, admin: adminCode});
+    if(r.status === 200){ await refresh(); renderPerList(); perMsg(sel.value ? `Turno assegnato a ${sel.value}.` : "Turno lasciato libero.", "ok"); }
+    else { perMsg((r.data && r.data.error) || "Non riuscito.", "err"); renderPerList(); }
+  }));
+  list.querySelectorAll("[data-perdel]").forEach(b => b.addEventListener("click", async () => {
+    if(!me) return perMsg("Scegli prima chi sei (\"Tu sei\", in alto).", "err");
+    const okk = await ask("Eliminare il periodo?", "Si tolgono i turni infrasettimanali di questo periodo da oggi in poi (quelli passati restano nello storico). Tutti riceveranno una notifica.", {ok: "Elimina"});
+    if(!okk) return;
+    const r = await api("POST", `/api/periodi/${encodeURIComponent(b.dataset.perdel)}/elimina`, {by: me, admin: adminCode});
+    if(r.status === 200){ await refresh(); renderPerList(); perMsg(`Tolti ${r.data.tolti} turni.`, "ok"); }
+    else perMsg((r.data && r.data.error) || "Non riuscito.", "err");
+  }));
+}
 function closeSetup(){ document.getElementById("setup").hidden = true; adminCode = null; }
 document.getElementById("btnSettings").addEventListener("click", async () => {
   if(!cfgOk()){ openSetup(true); return; }

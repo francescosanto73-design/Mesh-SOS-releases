@@ -16,8 +16,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Controllo in background (circa ogni 15 minuti, quando c'e rete):
- *  - nuove richieste di cambio degli altri -> notifica (con il commento)
- *  - qualcuno ha preso un mio turno         -> notifica
+ *  - ogni novita fatta da un altro (richieste col commento, cambi accettati,
+ *    turni infrasettimanali aggiunti/presi/assegnati, sequenza)  -> notifica
  *  - nuova versione dell'app sul server     -> notifica
  *  - promemoria dei miei turni, 2 giorni prima (dalle 9 del mattino)
  */
@@ -28,7 +28,7 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
         if (!prefs.configured) return Result.success()
         val state = fetchState(prefs)
         if (state != null) {
-            checkRequests(applicationContext, prefs, state)
+            checkEvents(applicationContext, prefs, state)
             checkReminders(applicationContext, prefs, state, LocalDateTime.now())
         }
         Updater.check(applicationContext, prefs)?.let { u ->
@@ -49,25 +49,15 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
             WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("check", ExistingPeriodicWorkPolicy.KEEP, req)
         }
 
-        /** Chiavi degli eventi da notificare: "open:<id>" e "acc:<id>". */
-        fun eventsOf(state: JSONObject, me: String): List<Triple<String, String, String>> {
-            val out = mutableListOf<Triple<String, String, String>>()
-            val reqs = state.optJSONArray("requests") ?: return out
-            for (i in 0 until reqs.length()) {
-                val q = reqs.getJSONObject(i)
-                val id = q.getString("id")
-                val from = q.optString("from")
-                val label = q.optString("shift_label")
-                val nota = q.optString("nota").takeIf { it.isNotBlank() }?.let { " \u201C$it\u201D" } ?: ""
-                when (q.optString("status")) {
-                    "open" -> if (from != me) out += Triple("open:$id", "Richiesta di cambio",
-                        "$from cede il turno del $label.$nota Apri l'app se puoi prenderlo tu.")
-                    "accepted" -> if (from == me && me.isNotEmpty()) out += Triple("acc:$id", "Cambio accettato",
-                        "${q.optString("accepted_by")} ha preso il tuo turno del $label.")
-                }
-            }
-            return out
+        /** Novita del registro del server: (id, autore, testo), dalla piu vecchia. */
+        fun eventsOf(state: JSONObject): List<Triple<Long, String, String>> {
+            val arr = state.optJSONArray("eventi") ?: return emptyList()
+            return (0 until arr.length()).map { arr.getJSONObject(it) }
+                .map { Triple(it.optLong("id"), it.optString("autore"), it.optString("testo")) }
+                .sortedBy { it.first }
         }
+
+        fun maxEvent(state: JSONObject): Long = eventsOf(state).maxOfOrNull { it.first } ?: 0L
 
         const val GIORNI_PRIMA = 2L
         const val ORA_PROMEMORIA = 9
@@ -91,11 +81,11 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
             val today = now.toLocalDate()
             for (i in 0 until turni.length()) {
                 val t = turni.getJSONObject(i)
-                val id = t.optString("d1")
+                val id = t.optString("id").ifEmpty { t.optString("d1") }
                 val holder = overrides?.optJSONObject(id)?.optString("newHolder")?.takeIf { it.isNotEmpty() }
                     ?: t.optString("cam").ifEmpty { t.optString("tit") }
                 if (holder != me) continue
-                val d1 = try { LocalDate.parse(id) } catch (e: Exception) { continue }
+                val d1 = try { LocalDate.parse(t.optString("d1")) } catch (e: Exception) { continue }
                 val d2 = try { LocalDate.parse(t.optString("d2")) } catch (e: Exception) { d1 }
                 if (today.isAfter(d1)) continue
                 if (now.isBefore(d1.minusDays(GIORNI_PRIMA).atTime(ORA_PROMEMORIA, 0))) continue
@@ -104,7 +94,7 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
                 }
                 val periodo = if (d2 == d1) fmt(d1) else "${fmt(d1)} – ${fmt(d2)}"
                 out += Triple("rem:$id:$me", "$quando sei di turno",
-                    "Turno${if (t.optString("tipo") == "festivo") " festivo" else ""}: $periodo.${if (t.optBoolean("proposta")) " (Turno ancora in proposta.)" else ""}")
+                    "Turno${when (t.optString("tipo")) { "festivo" -> " festivo"; "infrasettimanale" -> " infrasettimanale"; else -> "" }}: $periodo.${if (t.optBoolean("proposta")) " (Turno ancora in proposta.)" else ""}")
             }
             return out
         }
@@ -120,29 +110,28 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
             // Dimentica i promemoria dei turni gia passati.
             val today = now.toLocalDate()
             prefs.reminded = done.filter { k ->
-                val d = k.split(":").getOrNull(1)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                val d = k.split(":").getOrNull(1)?.removePrefix("x")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 d == null || !d.isBefore(today.minusDays(1))
             }.toSet()
         }
 
-        fun checkRequests(ctx: Context, prefs: Prefs, state: JSONObject) {
-            val events = eventsOf(state, prefs.me)
-            val seen = prefs.seen.toMutableSet()
-            if (!prefs.seenInitialized) {
-                // Prima volta: non notificare lo storico.
-                seen += events.map { it.first }
-                prefs.seen = seen
-                prefs.seenInitialized = true
-                return
+        /** Ogni cambiamento fatto da un altro (richieste, cambi, turni infrasettimanali, sequenza) -> notifica. */
+        fun checkEvents(ctx: Context, prefs: Prefs, state: JSONObject) {
+            if (!state.has("eventi")) return
+            val all = eventsOf(state)
+            val max = all.maxOfOrNull { it.first } ?: 0L
+            val last = prefs.lastEvent
+            if (last < 0) { prefs.lastEvent = max; return } // prima volta: niente storico
+            val me = prefs.me
+            val nuove = all.filter { it.first > last && (me.isEmpty() || it.second != me) }
+            if (nuove.size > 4) {
+                Notifier.show(ctx, Notifier.CH_CAMBI, 7001, "Turni PV: ${nuove.size} novità",
+                    nuove.takeLast(4).joinToString("\n") { it.third })
+            } else for ((id, _, testo) in nuove) {
+                val title = if (me.isNotEmpty() && testo.contains(me)) "Turni PV – ti riguarda" else "Turni PV"
+                Notifier.show(ctx, Notifier.CH_CAMBI, ("ev:$id").hashCode(), title, testo)
             }
-            for ((key, title, text) in events) {
-                if (key in seen) continue
-                seen += key
-                Notifier.show(ctx, Notifier.CH_CAMBI, key.hashCode(), title, text)
-            }
-            // Tiene solo le chiavi ancora presenti, per non crescere all'infinito.
-            val present = events.map { it.first }.toSet()
-            prefs.seen = seen.filter { it in present }.toSet()
+            if (max > last) prefs.lastEvent = max
         }
     }
 }

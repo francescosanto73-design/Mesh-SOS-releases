@@ -5,7 +5,11 @@
 //   POST /api/requests                      -> chiede il cambio di un turno (commento obbligatorio)
 //   POST /api/requests/<id>/cancel          -> annulla la propria richiesta
 //   POST /api/requests/<id>/accept          -> prende il turno (atomico: vince il primo)
+//   POST /api/turni/<id>/prendi             -> prende un turno infrasettimanale libero
 //   POST /api/admin                         -> verifica il codice impostazioni
+//   POST /api/periodi                       -> aggiunge turni infrasettimanali (codice impostazioni)
+//   POST /api/periodi/<id>/elimina          -> toglie i turni futuri di un periodo (codice impostazioni)
+//   POST /api/turni/<id>/assegna            -> assegna o libera un turno infrasettimanale (codice impostazioni)
 //   POST /api/rotazione                     -> nuova sequenza dei turni, da una data in poi (codice impostazioni)
 //   GET  /app/version.json, /app/<nome>.apk -> aggiornamenti dell'app, dal branch turni-pv-dist
 //
@@ -15,7 +19,7 @@
 // Le impostazioni (sequenza) richiedono anche il codice impostazioni, campo "admin" del corpo,
 // che sta nel secret TURNI_ADMIN_CODE.
 
-import { turniAssegnati, turnoGenerato, toDate, ymd, addDays } from "./calendario.js";
+import { turniAssegnati, turniTra, turnoGenerato, toDate, ymd, addDays } from "./calendario.js";
 
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const MAX_BODY = 16 * 1024;
@@ -23,6 +27,10 @@ const MAX_NOTA = 300;
 const SAFE_FILE = /^[A-Za-z0-9._-]+\.(apk|json)$/;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const NOME = /^[\p{L}][\p{L} '.-]{0,29}$/u;
+const EXTRA = /^x\d{4}-\d{2}-\d{2}$/;
+const GIORNI = ["", "lun", "mar", "mer", "gio", "ven", "sab", "dom"];
+const MESI_LUNGHI = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre",
+  "Ottobre", "Novembre", "Dicembre"];
 const DIST = "https://raw.githubusercontent.com/francescosanto73-design/Mesh-SOS-releases/turni-pv-dist/";
 const BUMP = "UPDATE meta SET v = CAST(v AS INTEGER) + 1 WHERE k = 'rev'";
 
@@ -89,6 +97,12 @@ function requestRow(r) {
   return d;
 }
 
+// ------------------------------------------------------------------ registro delle novità
+
+const evento = (db, autore, testo) =>
+  db.prepare("INSERT INTO eventi(ts, autore, testo) VALUES(?, ?, ?)").bind(Date.now(), autore || null, testo);
+const quando = (t) => labelFor(t.d1, t.d2);
+
 // ------------------------------------------------------------------ sequenza e turni
 
 async function segmenti(db) {
@@ -105,8 +119,18 @@ function personeDa(segs, giorno) {
   return out;
 }
 
-/** Il turno che inizia in d1: salvato (passato) o calcolato. */
+function extraRow(r) {
+  const d2 = toDate(r.d2);
+  return { id: r.id, d1: r.d1, d2: r.d2, tipo: "infrasettimanale", fest: "", tit: r.titolare || "", cam: "",
+    libero: !r.titolare, periodo: r.periodo, proposta: false, mese: `${MESI_LUNGHI[d2.getUTCMonth()]} ${d2.getUTCFullYear()}` };
+}
+
+/** Il turno con questo id: infrasettimanale ("x" + data), salvato (passato) o calcolato. */
 async function turnoDi(db, segs, d1) {
+  if (EXTRA.test(d1)) {
+    const r = await db.prepare("SELECT * FROM extra_turni WHERE id = ?").bind(d1).first();
+    return r ? extraRow(r) : null;
+  }
   if (!DATA.test(d1)) return null;
   if (!segs.length || d1 < segs[0].dal) {
     const t = await db.prepare("SELECT * FROM turni WHERE id = ?").bind(d1).first();
@@ -124,16 +148,22 @@ async function getState(db, url) {
   if (fino > massimo) fino = massimo;
   const inizio = segs.length ? segs[0].dal : "9999-12-31";
 
-  const [rev, storici, overrides, reqs] = await db.batch([
+  const [rev, storici, overrides, reqs, extra, periodi, eventi, saldi] = await db.batch([
     db.prepare("SELECT v FROM meta WHERE k = 'rev'"),
     db.prepare("SELECT * FROM turni WHERE d1 < ? ORDER BY d1").bind(inizio),
     db.prepare("SELECT * FROM overrides"),
     db.prepare(`SELECT r.*, n.testo AS nota FROM requests r LEFT JOIN note_richieste n ON n.request_id = r.id
       ORDER BY r.created_at DESC LIMIT 200`),
+    db.prepare("SELECT * FROM extra_turni WHERE d1 <= ? ORDER BY d1").bind(fino),
+    db.prepare("SELECT * FROM periodi ORDER BY dal"),
+    db.prepare("SELECT * FROM eventi ORDER BY id DESC LIMIT 50"),
+    db.prepare("SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' GROUP BY from_name, accepted_by"),
   ]);
-  const turni = storici.results.map((r) => ({ mese: r.mese, tipo: r.tipo, d1: r.d1, d2: r.d2, tit: r.tit, cam: r.cam,
+  const turni = storici.results.map((r) => ({ id: r.d1, mese: r.mese, tipo: r.tipo, d1: r.d1, d2: r.d2, tit: r.tit, cam: r.cam,
     fest: r.fest, proposta: false }));
-  if (segs.length) turni.push(...turniAssegnati(segs, segs[0].dal, fino).map((t) => ({ ...t })));
+  if (segs.length) turni.push(...turniAssegnati(segs, segs[0].dal, fino).map((t) => ({ id: t.d1, ...t })));
+  turni.push(...extra.results.map(extraRow));
+  turni.sort((a, b) => (a.d1 < b.d1 ? -1 : a.d1 > b.d1 ? 1 : a.id.length - b.id.length));
   const ov = {};
   for (const r of overrides.results) {
     ov[r.shift_id] = { originalHolder: r.original_holder, newHolder: r.new_holder, from_request: r.from_request };
@@ -147,8 +177,30 @@ async function getState(db, url) {
     turni,
     overrides: ov,
     requests: reqs.results.map(requestRow),
+    periodi: periodi.results.map((p) => ({ id: p.id, dal: p.dal, al: p.al, giorno: p.giorno, nota: p.nota || "" })),
+    eventi: eventi.results.map((e) => ({ id: e.id, ts: e.ts, autore: e.autore || "", testo: e.testo })),
+    saldi: calcolaSaldi(saldi.results),
     server_time: Date.now(),
   };
+}
+
+/** Crediti e debiti tra due persone: ogni cambio accettato = chi cede deve un turno a chi lo prende.
+ *  Gli scambi in senso opposto tra le stesse due persone si compensano. */
+function calcolaSaldi(rows) {
+  const netto = new Map();
+  for (const r of rows) {
+    const [a, b] = [r.from_name, r.accepted_by].sort();
+    const k = a + "\u0000" + b;
+    const segno = r.from_name === a ? 1 : -1; // positivo: a deve a b
+    netto.set(k, (netto.get(k) || 0) + segno * r.n);
+  }
+  const out = [];
+  for (const [k, v] of netto) {
+    if (v === 0) continue;
+    const [a, b] = k.split("\u0000");
+    out.push(v > 0 ? { deve: a, a: b, turni: v } : { deve: b, a: a, turni: -v });
+  }
+  return out.sort((x, y) => y.turni - x.turni);
 }
 
 const isPerson = (segs, name) => !!name && personeDa(segs, oggi()).includes(name);
@@ -165,6 +217,7 @@ async function createRequest(db, body) {
   const t = await turnoDi(db, segs, shiftId);
   if (!t) throw new ApiError(404, "Turno inesistente");
   if (t.d2 < oggi()) throw new ApiError(409, "Il turno e gia passato");
+  if (t.libero) throw new ApiError(409, "Il turno e ancora libero: nessuno lo deve cedere");
   const id = newId();
   // Inserimento condizionato: i controlli valgono anche se due richieste arrivano insieme.
   const [ins] = await db.batch([
@@ -177,7 +230,10 @@ async function createRequest(db, body) {
       .bind(id, nota),
     db.prepare(BUMP),
   ]);
-  if (ins.meta.changes === 1) return { ok: true, id };
+  if (ins.meta.changes === 1) {
+    await evento(db, who, `${who} chiede il cambio del turno ${quando(t)}: \u201C${nota}\u201D`).run();
+    return { ok: true, id };
+  }
   const ov = await db.prepare("SELECT new_holder FROM overrides WHERE shift_id = ?").bind(shiftId).first();
   if ((ov ? ov.new_holder : t.tit) !== who) throw new ApiError(409, "Questo turno non e tuo");
   throw new ApiError(409, "C'e gia una richiesta aperta per questo turno");
@@ -190,7 +246,11 @@ async function cancelRequest(db, rid, body) {
       .bind(rid, who, Date.now()),
     db.prepare(BUMP),
   ]);
-  if (upd.meta.changes === 1) return { ok: true };
+  if (upd.meta.changes === 1) {
+    const q = await db.prepare("SELECT shift_label FROM requests WHERE id = ?").bind(rid).first();
+    await evento(db, who, `${who} ha annullato la richiesta di cambio del turno ${q.shift_label}`).run();
+    return { ok: true };
+  }
   const r = await db.prepare("SELECT * FROM requests WHERE id = ?").bind(rid).first();
   if (!r) throw new ApiError(404, "Richiesta inesistente");
   if (r.status !== "open") throw new ApiError(409, "La richiesta non e piu aperta");
@@ -214,7 +274,10 @@ async function acceptRequest(db, rid, body) {
       .bind(rid, who, now),
     db.prepare(BUMP),
   ]);
-  if (upd.meta.changes === 1) return { ok: true, shift_label: r0.shift_label };
+  if (upd.meta.changes === 1) {
+    await evento(db, who, `${who} ha preso il turno ${r0.shift_label} al posto di ${r0.from_name}`).run();
+    return { ok: true, shift_label: r0.shift_label };
+  }
   const r = await db.prepare("SELECT status FROM requests WHERE id = ?").bind(rid).first();
   if (r.status !== "open") throw new ApiError(409, "Questa richiesta non e piu disponibile");
   throw new ApiError(409, "Non puoi accettare la tua richiesta");
@@ -239,6 +302,100 @@ async function setRotazione(db, body) {
     db.prepare("INSERT OR REPLACE INTO rotazione(dal, ordine, creato_da, creato_il) VALUES(?, ?, ?, ?)")
       .bind(dal, JSON.stringify(ordine), who, Date.now()),
     db.prepare(BUMP),
+    evento(db, who, `Nuova sequenza dei turni dal ${labelFor(dal, dal).split("-")[0]}: ${ordine.join(", ")}`),
+  ]);
+  return { ok: true };
+}
+
+// ------------------------------------------------------------------ turni infrasettimanali
+
+/** Aggiunge un periodo: un turno ogni settimana, dal giorno "giorno" (1=lun ... 7=dom) al successivo. */
+async function addPeriodo(db, body) {
+  const who = String(body.by ?? "");
+  const segs = await segmenti(db);
+  const persone = personeDa(segs, oggi());
+  const dal = String(body.dal ?? ""), al = String(body.al ?? ""), giorno = Number(body.giorno);
+  const nota = String(body.nota ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
+  if (!DATA.test(dal) || !DATA.test(al) || isNaN(toDate(dal)) || isNaN(toDate(al))) throw new ApiError(400, "Date non valide");
+  if (dal < oggi()) throw new ApiError(400, "Il periodo puo iniziare solo da oggi in poi");
+  if (dal > ymd(addDays(toDate(oggi()), 365))) throw new ApiError(400, "Il periodo deve iniziare entro un anno da oggi");
+  if (al < dal) throw new ApiError(400, "La fine viene prima dell'inizio");
+  if (al > ymd(addDays(toDate(dal), 366))) throw new ApiError(400, "Periodo troppo lungo (massimo un anno)");
+  if (!(giorno >= 1 && giorno <= 7)) throw new ApiError(400, "Giorno non valido");
+  const modo = body.assegnazione === "rotazione" ? "rotazione" : "liberi";
+  const ordine = modo === "rotazione" ? (Array.isArray(body.ordine) && body.ordine.length ? body.ordine.map(String) : persone) : [];
+  if (ordine.some((n) => !persone.includes(n))) throw new ApiError(400, "Nella rotazione c'e un nome che non e nella sequenza");
+  // Niente doppioni: si salta un giorno gia coperto da un turno del calendario (weekend o festivo).
+  const coperti = new Set();
+  for (const t of turniTra(ymd(addDays(toDate(dal), -3)), ymd(addDays(toDate(al), 3)))) {
+    for (let d = toDate(t.d1); ymd(d) < t.d2; d = addDays(d, 1)) coperti.add(ymd(d));
+  }
+  const date = [];
+  for (let d = toDate(dal); ymd(d) <= al; d = addDays(d, 1)) {
+    if (((d.getUTCDay() + 6) % 7) + 1 === giorno && !coperti.has(ymd(d))) date.push(ymd(d));
+  }
+  if (!date.length) throw new ApiError(400, "Nel periodo scelto non c'e nessun giorno libero di quel tipo");
+  const pid = newId();
+  const stmts = [db.prepare("INSERT INTO periodi(id, dal, al, giorno, nota, creato_da, creato_il) VALUES(?, ?, ?, ?, ?, ?, ?)")
+    .bind(pid, dal, al, giorno, nota, who || null, Date.now())];
+  date.forEach((d1, i) => stmts.push(
+    db.prepare("INSERT OR IGNORE INTO extra_turni(id, periodo, d1, d2, titolare) VALUES(?, ?, ?, ?, ?)")
+      .bind("x" + d1, pid, d1, ymd(addDays(toDate(d1), 1)), ordine.length ? ordine[i % ordine.length] : null)));
+  const g = `${GIORNI[giorno]}-${GIORNI[giorno % 7 + 1]}`;
+  stmts.push(db.prepare(BUMP), evento(db, who, `Aggiunti ${date.length} turni infrasettimanali (${g}) dal ${labelFor(dal, al).replace("-", " al ")}` +
+    (ordine.length ? `, a rotazione: ${ordine.join(", ")}` : ": sono liberi, chi può se ne prenda uno o più") + (nota ? `. ${nota}` : "")));
+  await db.batch(stmts);
+  return { ok: true, id: pid, turni: date.length };
+}
+
+/** Toglie i turni futuri di un periodo (quelli passati restano nello storico). */
+async function delPeriodo(db, pid, body) {
+  const who = String(body.by ?? "");
+  const p = await db.prepare("SELECT * FROM periodi WHERE id = ?").bind(pid).first();
+  if (!p) throw new ApiError(404, "Periodo inesistente");
+  const g = oggi(), now = Date.now();
+  const [, , del] = await db.batch([
+    db.prepare(`UPDATE requests SET status = 'cancelled', cancelled_at = ?2 WHERE status = 'open'
+      AND shift_id IN (SELECT id FROM extra_turni WHERE periodo = ?1 AND d1 >= ?3)`).bind(pid, now, g),
+    db.prepare("DELETE FROM overrides WHERE shift_id IN (SELECT id FROM extra_turni WHERE periodo = ?1 AND d1 >= ?2)").bind(pid, g),
+    db.prepare("DELETE FROM extra_turni WHERE periodo = ?1 AND d1 >= ?2").bind(pid, g),
+    db.prepare("DELETE FROM periodi WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM extra_turni WHERE periodo = ?1)").bind(pid),
+    db.prepare(BUMP),
+  ]);
+  await evento(db, who, `Tolti ${del.meta.changes} turni infrasettimanali del periodo ${labelFor(p.dal, p.al).replace("-", " – ")}`).run();
+  return { ok: true, tolti: del.meta.changes };
+}
+
+/** Chiunque: prende un turno infrasettimanale ancora libero (vince il primo). */
+async function prendiTurno(db, id, body) {
+  const who = String(body.by ?? "");
+  const segs = await segmenti(db);
+  if (!isPerson(segs, who)) throw new ApiError(400, "Scegli prima chi sei");
+  const t = await turnoDi(db, segs, id);
+  if (!t || !EXTRA.test(id)) throw new ApiError(404, "Turno inesistente");
+  if (t.d2 < oggi()) throw new ApiError(409, "Il turno e gia passato");
+  const [upd] = await db.batch([
+    db.prepare("UPDATE extra_turni SET titolare = ?2 WHERE id = ?1 AND titolare IS NULL").bind(id, who),
+    db.prepare(BUMP),
+  ]);
+  if (upd.meta.changes !== 1) throw new ApiError(409, "Qualcuno l'ha gia preso");
+  await evento(db, who, `${who} ha preso il turno infrasettimanale ${quando(t)}`).run();
+  return { ok: true };
+}
+
+/** Amministratore: assegna un turno infrasettimanale a qualcuno, o lo rende libero (titolare ""). */
+async function assegnaTurno(db, id, body) {
+  const who = String(body.by ?? ""), tit = String(body.titolare ?? "");
+  const segs = await segmenti(db);
+  if (tit && !isPerson(segs, tit)) throw new ApiError(400, "Persona sconosciuta");
+  const t = await turnoDi(db, segs, id);
+  if (!t || !EXTRA.test(id)) throw new ApiError(404, "Turno inesistente");
+  await db.batch([
+    db.prepare("UPDATE requests SET status = 'cancelled', cancelled_at = ?2 WHERE status = 'open' AND shift_id = ?1").bind(id, Date.now()),
+    db.prepare("DELETE FROM overrides WHERE shift_id = ?").bind(id),
+    db.prepare("UPDATE extra_turni SET titolare = ?2 WHERE id = ?1").bind(id, tit || null),
+    db.prepare(BUMP),
+    evento(db, who, tit ? `Turno infrasettimanale ${quando(t)} assegnato a ${tit}` : `Il turno infrasettimanale ${quando(t)} è di nuovo libero`),
   ]);
   return { ok: true };
 }
@@ -286,6 +443,12 @@ export default {
         if (path === "/api/requests") return json(200, await createRequest(env.DB, body));
         if (path === "/api/admin") { await checkAdmin(env, body); return json(200, { ok: true }); }
         if (path === "/api/rotazione") { await checkAdmin(env, body); return json(200, await setRotazione(env.DB, body)); }
+        if (path === "/api/periodi") { await checkAdmin(env, body); return json(200, await addPeriodo(env.DB, body)); }
+        let mm = path.match(/^\/api\/periodi\/([A-Za-z0-9_-]{1,64})\/elimina$/);
+        if (mm) { await checkAdmin(env, body); return json(200, await delPeriodo(env.DB, mm[1], body)); }
+        mm = path.match(/^\/api\/turni\/(x\d{4}-\d{2}-\d{2})\/(prendi|assegna)$/);
+        if (mm && mm[2] === "prendi") return json(200, await prendiTurno(env.DB, mm[1], body));
+        if (mm) { await checkAdmin(env, body); return json(200, await assegnaTurno(env.DB, mm[1], body)); }
         const m = path.match(/^\/api\/requests\/([A-Za-z0-9_-]{1,64})\/(cancel|accept)$/);
         if (m) return json(200, await (m[2] === "cancel" ? cancelRequest : acceptRequest)(env.DB, m[1], body));
         return json(404, { error: "Non trovato" });

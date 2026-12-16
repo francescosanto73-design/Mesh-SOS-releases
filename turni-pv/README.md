@@ -73,6 +73,17 @@ alla prima compilazione su main e resta nel database D1 privato (tabella `firma`
 in alternativa si possono usare i Secrets `TURNI_KEYSTORE_B64` e `TURNI_KEYSTORE_PASSWORD` (`server/crea_chiave.sh`).
 Prima installazione sui telefoni: `https://turni-pv.<tuo-nome>.workers.dev/app/turni-pv.apk`.
 
+## Turni infrasettimanali, saldo dei cambi, novità (server Cloudflare)
+
+- **Turni infrasettimanali**: nelle impostazioni (protette dal codice) si aggiunge un periodo, un giorno della settimana
+  (es. mercoledì-giovedì) e chi li copre: a rotazione tra persone scelte, oppure *liberi*. I turni liberi compaiono nel
+  calendario con "Mi prendo questo turno" (vince il primo). L'amministratore può assegnare o liberare ogni turno, ed eliminare
+  il periodo (si tolgono solo i turni da oggi in poi). I giorni già coperti da un turno del weekend o festivo si saltano.
+- **Saldo dei cambi** (tab Cambi): ogni cambio accettato fa sì che chi cede debba un turno a chi lo prende; i cambi
+  in senso opposto tra le stesse due persone si compensano. Contano i cambi fatti con l'app.
+- **Novità**: ogni cambiamento (richieste, cambi accettati, turni infrasettimanali, sequenza) finisce in un registro sul
+  server; l'app lo mostra nel tab Cambi e avvisa con una notifica tutti gli altri (controllo in background ogni ~15 minuti).
+
 ## Calendario perpetuo (server Cloudflare)
 
 Il server Cloudflare calcola i turni da solo, senza fine:
