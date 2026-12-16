@@ -16,6 +16,7 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.util.Calendar
@@ -173,6 +174,19 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        /** Apre l'installatore di Android sul file scaricato (dall'Activity in primo piano: sempre consentito). */
+        private fun openInstaller(file: java.io.File) {
+            try {
+                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
+                startActivity(Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                js("window.__native.updateProgress(${q("Tocca \"Aggiorna\" o \"Installa\" nella finestra di Android.")}, false)")
+            } catch (e: Exception) {
+                js("window.__native.updateProgress(${q("Non riesco ad aprire l'installatore: scarica l'app da ${prefs.server}/app/turni-pv.apk")}, false)")
+            }
+        }
+
         @JavascriptInterface
         fun installUpdate() {
             if (!packageManager.canRequestPackageInstalls()) {
@@ -186,10 +200,10 @@ class MainActivity : ComponentActivity() {
                 try {
                     val u = Updater.check(this@MainActivity, prefs)
                         ?: return@execute js("window.__native.updateProgress(${q("Hai gia l'ultima versione.")}, false)")
-                    Updater.downloadAndInstall(this@MainActivity, prefs, u) { msg ->
+                    val file = Updater.download(this@MainActivity, prefs, u) { msg ->
                         js("window.__native.updateProgress(${q(msg)}, true)")
                     }
-                    js("window.__native.updateProgress(${q("Conferma l'aggiornamento nella finestra di Android.")}, false)")
+                    runOnUiThread { openInstaller(file) }
                 } catch (e: Exception) {
                     js("window.__native.updateProgress(${q(e.message ?: "Aggiornamento non riuscito")}, false)")
                 }
