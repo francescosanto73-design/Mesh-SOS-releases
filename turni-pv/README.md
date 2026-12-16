@@ -53,6 +53,10 @@ indirizzo e codice gruppo. In alto si sceglie "Tu sei".
 
 "Tu sei" si basa sulla fiducia: chiunque abbia il codice gruppo può agire a nome di un altro.
 
+Chi gestisce il calendario senza fare turni sceglie in "Tu sei" il profilo **Amministratore**: serve il codice delle
+impostazioni, che su quel telefono resta salvato (impostazioni e approvazioni non lo chiedono più). L'amministratore non
+prende, cede o propone turni, vede il saldo dei cambi di tutti, e il nome "Amministratore" non può entrare nella sequenza.
+
 ## Turni infrasettimanali, saldo dei cambi, novità (server Cloudflare)
 
 - **Turni infrasettimanali**: nelle impostazioni (protette dal codice) si aggiunge un periodo, un giorno della settimana

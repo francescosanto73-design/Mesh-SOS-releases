@@ -27,6 +27,8 @@ const MAX_BODY = 16 * 1024;
 const MAX_NOTA = 300;
 const SAFE_FILE = /^[A-Za-z0-9._-]+\.(apk|json)$/;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
+// Profilo di chi gestisce il calendario senza fare turni: nome riservato, mai nella sequenza.
+const ADMIN = "Amministratore";
 const NOME = /^[\p{L}][\p{L} '.-]{0,29}$/u;
 const EXTRA = /^x\d{4}-\d{2}-\d{2}$/;
 const GIORNI = ["", "lun", "mar", "mer", "gio", "ven", "sab", "dom"];
@@ -295,13 +297,14 @@ async function setRotazione(db, body) {
   const who = String(body.by ?? "");
   const dal = String(body.dal ?? "");
   const segs = await segmenti(db);
-  if (!isPerson(segs, who)) throw new ApiError(400, "Scegli prima chi sei");
+  if (who !== ADMIN && !isPerson(segs, who)) throw new ApiError(400, "Scegli prima chi sei");
   if (!DATA.test(dal) || isNaN(toDate(dal))) throw new ApiError(400, "Data non valida");
   if (dal < oggi()) throw new ApiError(400, "La nuova sequenza puo partire solo da oggi in poi");
   if (!Array.isArray(body.ordine)) throw new ApiError(400, "Sequenza non valida");
   const ordine = body.ordine.map((n) => String(n ?? "").trim().replace(/\s+/g, " "));
   if (ordine.length < 2 || ordine.length > 12) throw new ApiError(400, "Servono da 2 a 12 persone");
   if (ordine.some((n) => !NOME.test(n))) throw new ApiError(400, "Nome non valido (solo lettere, massimo 30 caratteri)");
+  if (ordine.some((n) => n.toLowerCase() === ADMIN.toLowerCase())) throw new ApiError(400, `"${ADMIN}" e un profilo riservato: non fa turni`);
   if (new Set(ordine.map((n) => n.toLowerCase())).size !== ordine.length) throw new ApiError(400, "Un nome compare due volte");
   await db.batch([
     db.prepare("DELETE FROM rotazione WHERE dal > ?").bind(dal),
