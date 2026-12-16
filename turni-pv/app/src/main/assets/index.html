@@ -89,7 +89,8 @@ main{padding-bottom:48px;}
   font-size:.78rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--fg-muted);}
 .card{display:flex; gap:12px; align-items:flex-start; background:var(--surface); border:1px solid var(--border); border-radius:12px;
   padding:12px 14px; margin-bottom:8px; box-shadow:var(--shadow);}
-.card.is-today{outline:2px solid var(--today-ring); outline-offset:1px;}
+.card.is-today{border:2px solid var(--today-ring); padding:11px 13px;}
+.tag.oggi{background:var(--today-ring); color:var(--accent-fg);}
 .card.is-proposta{background:var(--propose-bg);}
 .card.is-past{opacity:.62;}
 .date-block{font-family:var(--mono); font-weight:700; font-size:1rem; min-width:64px; line-height:1.2;}
@@ -659,6 +660,7 @@ function renderList(){
       if(openReq && openReq.from !== me) actions.push(`<button class="btn primary" data-action="accept" data-id="${esc(openReq.id)}">Prendi tu questo turno</button>`);
     }
     const sub = tagsFor(r, true);
+    if(isToday) sub.unshift(`<span class="tag oggi">in corso</span>`);
     html += `
       <div class="card ${isToday?"is-today":""} ${isPast?"is-past":""} ${free?"is-libero":""}" data-i="${r.i}">
         <div class="date-block mono">${r.dd1.getDate()}-${r.dd2.getDate()}<span class="mo">${monthsOf(r)}</span><span class="wd">${wd(r.dd1)}-${wd(r.dd2)}</span></div>
