@@ -111,8 +111,8 @@ object Updater {
         return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else @Suppress("DEPRECATION") pi.versionCode
     }
 
-    /** Scarica l'APK, ne controlla l'hash e lo passa all'installatore di Android. */
-    fun downloadAndInstall(ctx: Context, prefs: Prefs, info: UpdateInfo, progress: (String) -> Unit) {
+    /** Scarica l'APK e ne controlla l'hash; restituisce il file pronto da installare. */
+    fun download(ctx: Context, prefs: Prefs, info: UpdateInfo, progress: (String) -> Unit): File {
         val dir = File(ctx.cacheDir, "update").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val file = File(dir, info.apk)
         val conn = URL(prefs.server + "/app/" + info.apk).openConnection() as HttpURLConnection
@@ -145,8 +145,7 @@ object Updater {
         } finally {
             conn.disconnect()
         }
-        progress("Installazione…")
-        InstallReceiver.install(ctx, file)
+        return file
     }
 }
 
