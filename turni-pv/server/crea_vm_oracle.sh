@@ -17,22 +17,24 @@ T="${OCI_TENANCY:-}"
 [ -n "$T" ] || { echo "Non trovo il tenancy (compartimento radice)."; exit 1; }
 
 AD="$(oci iam availability-domain list --compartment-id "$T" --query 'data[0].name' --raw-output)" || exit 1
-SUBNET="$(oci network subnet list --compartment-id "$T" --all --query 'data[?"lifecycle-state"==`AVAILABLE`].id | [0]' --raw-output)"
+SUBNET="$(oci network subnet list --compartment-id "$T" --all --query "data[?\"lifecycle-state\"=='AVAILABLE'].id | [0]" --raw-output)"
 [ -n "$SUBNET" ] && [ "$SUBNET" != "null" ] || { echo "Nessuna subnet trovata nel compartimento radice."; exit 1; }
 
 immagine() {  # $1 = forma: Ubuntu 24.04 più recente compatibile
   oci compute image list --compartment-id "$T" --operating-system "Canonical Ubuntu" --shape "$1" \
     --sort-by TIMECREATED --sort-order DESC --all \
-    --query 'data[?contains("operating-system-version",`24.04`)].id | [0]' --raw-output 2>/dev/null
+    --query "data[?contains(\"operating-system-version\",'24.04')].id | [0]" --raw-output 2>/dev/null
 }
 IMG_A1="$(immagine VM.Standard.A1.Flex)"
 IMG_E2="$(immagine VM.Standard.E2.1.Micro)"
 echo "Dominio: $AD"
 echo "Immagine A1: ${IMG_A1:-nessuna}"
 echo "Immagine E2: ${IMG_E2:-nessuna}"
+ok() { [ -n "$1" ] && [ "$1" != "null" ]; }
+ok "$IMG_A1" || ok "$IMG_E2" || { echo "Nessuna immagine Ubuntu 24.04 trovata: mi fermo."; exit 1; }
 
 ESISTE="$(oci compute instance list --compartment-id "$T" --display-name "$NAME" --all \
-  --query 'data[?"lifecycle-state"!=`TERMINATED` && "lifecycle-state"!=`TERMINATING`].id | [0]' --raw-output 2>/dev/null)"
+  --query "data[?\"lifecycle-state\"!='TERMINATED' && \"lifecycle-state\"!='TERMINATING'].id | [0]" --raw-output 2>/dev/null)"
 if [ -n "$ESISTE" ] && [ "$ESISTE" != "null" ]; then echo "Esiste già un'istanza \"$NAME\": non ne creo un'altra."; exit 0; fi
 
 META="$(python3 -c 'import json,sys;print(json.dumps({"ssh_authorized_keys":sys.argv[1]}))' "$SSH_KEY")"
