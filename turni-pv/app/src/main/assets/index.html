@@ -748,11 +748,12 @@ function renderSwapTab(){
 
   const saldi = (state && state.saldi) || [];
   const mio = s => me && (s.deve === me || s.a === me);
-  const ord = [...saldi].sort((x, y) => (mio(y) ? 1 : 0) - (mio(x) ? 1 : 0) || y.turni - x.turni);
-  document.getElementById("saldiCard").innerHTML = `<h2 class="sec">Saldo dei cambi</h2>` + (ord.length ? ord.map(s => `
+  // Solo i saldi di chi usa il telefono; il quadro di tutti e nelle impostazioni (amministratore).
+  const ord = saldi.filter(mio).sort((x, y) => y.turni - x.turni);
+  document.getElementById("saldiCard").innerHTML = `<h2 class="sec">Il tuo saldo dei cambi</h2>` + (ord.length ? ord.map(s => `
     <div class="saldo ${mio(s) ? "mine" : ""}">${personDot(s.deve)}<span>${s.deve === me ? "Tu devi" : esc(s.deve) + " deve"}
       ${s.turni === 1 ? "un turno" : s.turni + " turni"} a ${s.a === me ? "te" : esc(s.a)}</span><span class="n">${s.turni}</span></div>`).join("")
-    : `<p class="note">Tutto in pari: nessuno deve turni a nessuno.</p>`) +
+    : `<p class="note">${me ? "Sei in pari: non devi turni a nessuno e nessuno ne deve a te." : "Scegli chi sei, in alto, per vedere il tuo saldo."}</p>`) +
     `<p class="note" style="margin-top:8px">Ogni cambio accettato: chi cede il turno ne deve uno a chi lo prende. Un cambio in senso opposto tra le stesse due persone azzera il debito.</p>`;
   const ev = eventi();
   document.getElementById("eventiList").innerHTML = ev.length ? ev.slice(0, 25).map(e => `
