@@ -151,6 +151,7 @@ details.sez > summary::-webkit-details-marker{display:none;}
 details.sez > summary::after{content:"\25BE"; margin-left:auto; color:var(--fg-muted); transition:transform .15s;}
 details.sez:not([open]) > summary::after{transform:rotate(-90deg);}
 details.sez > .in{padding:0 16px 16px;}
+.badge-in{font-size:.68rem; font-weight:700; color:var(--warn); margin-left:4px;}
 .setup-head{display:flex; align-items:center; gap:8px;}
 .setup-head h2{flex:1;}
 
@@ -186,6 +187,15 @@ details.sez > .in{padding:0 16px 16px;}
 .ev:last-child{border-bottom:0;}
 .ev .t{font-size:.68rem; color:var(--fg-muted); font-family:var(--mono);}
 
+.fld{width:100%; font:500 .92rem var(--sans); padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--fg); margin-top:4px;}
+.flab{display:block; font-size:.76rem; font-weight:600; color:var(--fg-muted); margin:12px 0 2px;}
+#sezProp{margin:12px 0 4px;}
+.prop{display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--border); font-size:.82rem; flex-wrap:wrap;}
+.prop:last-child{border-bottom:0;}
+.prop .d{font-family:var(--mono); font-weight:700;}
+.prop .st{font-size:.66rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; margin-left:auto;}
+.st.attesa{color:var(--warn);} .st.approvata{color:var(--accent);} .st.rifiutata,.st.tolta{color:var(--err);} .st.annullata{color:var(--fg-muted);}
+.prop .why{flex-basis:100%; color:var(--fg-muted);}
 #saldiBox h3{font-size:.95rem; margin:0 0 6px;}
 .bil{display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--border); font-size:.86rem;}
 .bil:last-child{border-bottom:0;}
@@ -254,6 +264,17 @@ details.sez > .in{padding:0 16px 16px;}
           <div class="switch" id="togglePassati" aria-pressed="false" role="switch" tabindex="0"></div>
         </div>
       </div>
+      <details class="sez" id="sezProp"><summary>Aggiungi un turno fatto da te<span class="badge-in" id="propCount"></span></summary><div class="in">
+        <p class="note">Ti fermi un giorno in piu o fai una notte infrasettimanale non prevista? Indica la notte: il turno entra nel
+          calendario, a tuo nome, solo dopo l'ok dell'amministratore. Tutti ricevono una notifica.</p>
+        <label class="flab" for="propData">Notte del (il turno va dalla sera al mattino dopo)</label>
+        <input class="fld" id="propData" type="date">
+        <label class="flab" for="propNota">Motivazione (massimo 30 caratteri)</label>
+        <input class="fld" id="propNota" maxlength="30" placeholder="es. mi fermo un giorno in piu">
+        <div class="card-actions"><button class="btn primary" id="btnProp">Invia all'amministratore</button></div>
+        <div class="note" id="propMsg" style="margin-top:6px"></div>
+        <div id="propList"></div>
+      </div></details>
       <div id="list"></div>
       <button class="btn more" id="btnMore" hidden>Mostra altri 12 mesi</button>
     </div>
@@ -321,6 +342,11 @@ details.sez > .in{padding:0 16px 16px;}
       <p class="note" id="rotPreview" style="margin-top:8px"></p>
       <div class="row"><button class="btn primary" id="btnRotSave">Salva sequenza</button></div>
       <div class="msg" id="rotMsg"></div>
+    </div></details></div>
+    <div id="propBox" hidden><details class="sez" id="sezPropAdm"><summary>Turni da approvare<span class="badge-in" id="propAdmCount"></span></summary><div class="in">
+      <p class="note">Turni che qualcuno chiede di aggiungere (es. si e fermato un giorno in piu). Approvati, entrano nel calendario a suo nome.</p>
+      <div id="propAdmList"></div>
+      <div class="msg" id="propAdmMsg"></div>
     </div></details></div>
     <div id="saldiBox" hidden><details class="sez"><summary>Crediti e debiti di tutti</summary><div class="in">
       <p class="note">Bilancio di ognuno con i cambi accettati: <strong>+</strong> = turni che gli altri gli devono, <strong>−</strong> = turni che deve agli altri.</p>
@@ -562,7 +588,7 @@ function tagsFor(r, full){
   const cam = effectiveCam(r);
   const t = [];
   if(r.fest) t.push(`<span class="tag festivo">${esc(full ? r.fest : r.fest.split(";")[0].trim())}</span>`);
-  if(r.tipo === "infrasettimanale") t.push(`<span class="tag infra">infrasettimanale${r.motivo ? ": " + esc(r.motivo) : ""}</span>`);
+  if(r.tipo === "infrasettimanale") t.push(`<span class="tag infra">${r.proposto_da ? "aggiunto" : "infrasettimanale"}${r.motivo ? ": " + esc(r.motivo) : ""}</span>`);
   if(isFree(r)) t.push(`<span class="tag libero">libero: chi lo prende?</span>`);
   if(cam && r.tit) t.push(`<span class="tag cambio">cambio: ${esc(cam)} al posto di ${esc(r.tit)}</span>`);
   if(openRequestFor(r.id)) t.push(`<span class="tag open-req">richiesta cambio aperta</span>`);
@@ -718,7 +744,72 @@ function renderSwapTab(){
   document.getElementById("view-swap").querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onSwapAction));
 }
 
-function renderCal(){ buildChips(); renderHero(); renderList(); }
+function renderCal(){ buildChips(); renderHero(); renderList(); renderProposte(); }
+
+// ---------------------------------------------------------------------
+// Proposte di turno (chiunque propone, l'amministratore approva)
+// ---------------------------------------------------------------------
+const proposte = () => (state && state.proposte) || [];
+const STATI = {attesa: "in attesa", approvata: "approvato", rifiutata: "non approvato", annullata: "ritirata", tolta: "tolto"};
+function propLabel(q){ const a = parseD(q.d1), b = parseD(q.d2); return `${wd(a)} ${fmtShort(a)} – ${wd(b)} ${fmtShort(b)}`; }
+function renderProposte(){
+  const att = proposte().filter(q => q.stato === "attesa");
+  document.getElementById("propCount").textContent = att.length ? ` · ${att.length} in attesa` : "";
+  const d = document.getElementById("propData");
+  const g = (state && state.oggi) || ymdDash(today);
+  d.min = ymdDash(addDays(parseD(g), -60)); d.max = ymdDash(addDays(parseD(g), 365));
+  const mie = proposte().filter(q => q.stato === "attesa" || q.chi === me).slice(0, 15);
+  document.getElementById("propList").innerHTML = mie.length ? `<p class="note" style="margin-top:12px"><strong>Proposte</strong></p>` + mie.map(q => `
+    <div class="prop">${personDot(q.chi)}<b>${esc(q.chi)}</b><span class="d">${propLabel(q)}</span><span class="st ${esc(q.stato)}">${STATI[q.stato] || esc(q.stato)}</span>
+      <span class="why">“${esc(q.nota)}”${q.stato === "attesa" && q.chi === me && online !== false ? ` <button class="btn quiet" data-propann="${esc(q.id)}">Ritira</button>` : ""}</span></div>`).join("") : "";
+  document.querySelectorAll("[data-propann]").forEach(b => b.addEventListener("click", async () => {
+    b.disabled = true;
+    const r = await api("POST", `/api/proposte/${encodeURIComponent(b.dataset.propann)}/annulla`, {by: me});
+    showToast(r.status === 200 ? "Proposta ritirata." : (r.data && r.data.error) || "Non riuscito.");
+    await refresh();
+  }));
+}
+document.getElementById("btnProp").addEventListener("click", async () => {
+  const m = document.getElementById("propMsg");
+  const d1 = document.getElementById("propData").value, nota = document.getElementById("propNota").value.trim();
+  if(!me){ m.textContent = "Scegli prima chi sei (\"Tu sei\", in alto)."; return; }
+  if(!d1){ m.textContent = "Scegli la notte."; return; }
+  if(!nota){ m.textContent = "Scrivi la motivazione."; document.getElementById("propNota").focus(); return; }
+  const a = parseD(d1), b = addDays(a, 1);
+  const okk = await ask("Inviare la proposta?", `Turno di ${me} per la notte ${wd(a)} ${fmtShort(a)} – ${wd(b)} ${fmtShort(b)} ${b.getFullYear()}: “${nota}”. Entra nel calendario dopo l'ok dell'amministratore.`, {ok: "Invia"});
+  if(!okk) return;
+  m.textContent = "Invio…";
+  const r = await api("POST", "/api/proposte", {by: me, d1, nota});
+  if(r.status === 200){ m.textContent = "Inviata: ora aspetta l'ok dell'amministratore."; document.getElementById("propData").value = ""; document.getElementById("propNota").value = ""; }
+  else m.textContent = (r.data && r.data.error) || "Invio non riuscito.";
+  await refresh();
+});
+function renderPropAdmin(){
+  const box = document.getElementById("propBox");
+  box.hidden = !(cfgOk() && state && adminCode);
+  if(box.hidden) return;
+  const att = proposte().filter(q => q.stato === "attesa");
+  const ok = proposte().filter(q => q.stato === "approvata").slice(0, 10);
+  document.getElementById("propAdmCount").textContent = att.length ? ` · ${att.length}` : "";
+  if(att.length) document.getElementById("sezPropAdm").open = true;
+  const riga = (q, btns) => `<div class="prop">${personDot(q.chi)}<b>${esc(q.chi)}</b><span class="d">${propLabel(q)} ${parseD(q.d2).getFullYear()}</span>
+      <span class="why">“${esc(q.nota)}”</span><div class="card-actions" style="margin-top:2px">${btns}</div></div>`;
+  document.getElementById("propAdmList").innerHTML =
+    (att.length ? att.map(q => riga(q, `<button class="btn primary" data-dec="approva" data-id="${esc(q.id)}">Approva</button><button class="btn" data-dec="rifiuta" data-id="${esc(q.id)}">Non approvare</button>`)).join("")
+      : `<p class="note">Nessuna proposta in attesa.</p>`) +
+    (ok.length ? `<p class="note" style="margin-top:14px"><strong>Approvati di recente</strong></p>` + ok.map(q => riga(q, `<button class="btn quiet" data-dec="togli" data-id="${esc(q.id)}">Togli dal calendario</button>`)).join("") : "");
+  document.querySelectorAll("#propAdmList [data-dec]").forEach(b => b.addEventListener("click", async () => {
+    const m = document.getElementById("propAdmMsg");
+    if(!me){ m.textContent = "Scegli prima chi sei (\"Tu sei\", in alto)."; m.className = "msg err"; return; }
+    const dec = b.dataset.dec;
+    if(dec === "togli" && !(await ask("Togliere il turno?", "Il turno approvato esce dal calendario e tutti ricevono una notifica.", {ok: "Togli"}))) return;
+    b.disabled = true;
+    const r = await api("POST", `/api/proposte/${encodeURIComponent(b.dataset.id)}/${dec}`, {by: me, admin: adminCode});
+    await refresh(); renderPropAdmin();
+    m.textContent = r.status === 200 ? (dec === "approva" ? "Approvato: il turno e nel calendario." : dec === "rifiuta" ? "Proposta non approvata." : "Turno tolto.") : ((r.data && r.data.error) || "Non riuscito.");
+    m.className = "msg " + (r.status === 200 ? "ok" : "err");
+  }));
+}
 function renderAll(){
   renderConn(); renderWhoami(); renderCal(); renderSummary(); renderSwapTab();
   document.documentElement.style.setProperty("--head-h", document.getElementById("head").offsetHeight + "px");
@@ -841,6 +932,7 @@ function openSetup(first, msg){
   openRotEditor();
   openPerEditor();
   renderBilancio();
+  renderPropAdmin();
 }
 function renderBilancio(){
   const box = document.getElementById("saldiBox");
