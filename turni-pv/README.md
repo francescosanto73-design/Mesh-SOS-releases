@@ -48,8 +48,9 @@ Per mostrare una nota agli utenti: Actions → Build Turni PV → Run workflow �
 
 Dalle impostazioni dell'app (Collegamento al server) l'amministratore condivide il **link di invito**
 (`https://<server>/invito#<codice>`): chi lo apre scarica l'app e la collega con un tocco. Il codice sta dopo `#`,
-quindi non arriva al server. In alternativa: scarica `https://<server>/app/turni-pv.apk`, poi inserisci a mano
-indirizzo e codice gruppo. In alto si sceglie "Tu sei".
+quindi non arriva al server. In alternativa: scarica `https://<server>/app/turni-pv.apk`: l'indirizzo del server è già
+nell'app (lo inserisce la build, dall'account Cloudflare), quindi alla prima apertura basta scrivere il codice gruppo,
+che resta salvato. In alto si sceglie "Tu sei".
 
 "Tu sei" si basa sulla fiducia: chiunque abbia il codice gruppo può agire a nome di un altro.
 
