@@ -144,6 +144,15 @@ class MainActivity : ComponentActivity() {
             } catch (_: Exception) {}
         }
 
+        /** Condivide un testo con le app del telefono (WhatsApp, SMS, email...): sceglie la persona. */
+        @JavascriptInterface
+        fun share(text: String) {
+            runOnUiThread {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                startActivity(Intent.createChooser(send, "Condividi con"))
+            }
+        }
+
         /** Apre l'app Calendario del telefono con il turno gia compilato (evento di giornata intera). */
         @JavascriptInterface
         fun addToCalendar(title: String, startYmd: String, endYmdExclusive: String, details: String) {

@@ -144,7 +144,15 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
 #setup .row{display:flex; gap:8px; margin-top:18px; flex-wrap:wrap;}
 #setup .msg{margin-top:12px; font-size:.82rem; min-height:1.2em;}
 #setup .msg.err{color:var(--err);} #setup .msg.ok{color:var(--accent);}
-#setup .ver{margin-top:28px; padding-top:14px; border-top:1px solid var(--border);}
+#setup .ver{margin-top:0;}
+details.sez{background:var(--surface); border:1px solid var(--border); border-radius:12px; margin-top:12px; box-shadow:var(--shadow);}
+details.sez > summary{list-style:none; cursor:pointer; padding:14px 16px; font-weight:700; font-size:.95rem; display:flex; align-items:center; gap:8px;}
+details.sez > summary::-webkit-details-marker{display:none;}
+details.sez > summary::after{content:"\25BE"; margin-left:auto; color:var(--fg-muted); transition:transform .15s;}
+details.sez:not([open]) > summary::after{transform:rotate(-90deg);}
+details.sez > .in{padding:0 16px 16px;}
+.setup-head{display:flex; align-items:center; gap:8px;}
+.setup-head h2{flex:1;}
 
 .req-note{font-size:.78rem; color:var(--fg); margin-top:6px; padding:6px 9px; border-left:3px solid var(--warn); background:var(--surface-2); border-radius:6px; overflow-wrap:anywhere;}
 .more{display:block; margin:6px auto 20px;}
@@ -157,7 +165,7 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
 #dlg .row{display:flex; gap:8px; justify-content:flex-end; margin-top:12px;}
 #dlg .msg{font-size:.8rem; color:var(--err); min-height:1.1em; margin-top:6px;}
 .count{font-size:.7rem; color:var(--fg-muted); text-align:right;}
-#rotBox{margin-top:28px; padding-top:14px; border-top:1px solid var(--border);}
+
 #rotBox h3{font-size:.95rem; margin:0 0 6px;}
 .rot-item{display:flex; align-items:center; gap:6px; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:6px 8px; margin-bottom:6px;}
 .rot-item .n{font-weight:700; width:22px; color:var(--fg-muted); font-family:var(--mono);}
@@ -177,14 +185,14 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
 .ev{font-size:.8rem; padding:8px 0; border-bottom:1px solid var(--border);}
 .ev:last-child{border-bottom:0;}
 .ev .t{font-size:.68rem; color:var(--fg-muted); font-family:var(--mono);}
-#saldiBox{margin-top:28px; padding-top:14px; border-top:1px solid var(--border);}
+
 #saldiBox h3{font-size:.95rem; margin:0 0 6px;}
 .bil{display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--border); font-size:.86rem;}
 .bil:last-child{border-bottom:0;}
 .bil .nm{flex:1; font-weight:700;}
 .bil .v{font-family:var(--mono); font-weight:700;}
 .bil .v.pos{color:var(--accent);} .bil .v.neg{color:var(--err);} .bil .v.zero{color:var(--fg-muted); font-weight:500;}
-#perBox{margin-top:28px; padding-top:14px; border-top:1px solid var(--border);}
+
 #perBox h3{font-size:.95rem; margin:0 0 6px;}
 .two{display:flex; gap:8px;} .two > div{flex:1; min-width:0;}
 .per{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px; margin-top:10px;}
@@ -238,6 +246,10 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
       <div class="filterbar">
         <div class="chiprow" id="chipRow"></div>
         <div class="togglewrap">
+          <span>Mostra solo i miei turni</span>
+          <div class="switch" id="toggleMiei" aria-pressed="false" role="switch" tabindex="0"></div>
+        </div>
+        <div class="togglewrap">
           <span>Mostra anche i turni passati</span>
           <div class="switch" id="togglePassati" aria-pressed="false" role="switch" tabindex="0"></div>
         </div>
@@ -280,20 +292,25 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
 
 <div id="setup" hidden>
   <div class="box">
-    <h2 id="setupTitle">Collega l'app</h2>
-    <p class="note" id="setupIntro">Inserisci l'indirizzo del server e il codice gruppo che ti ha dato l'amministratore.
-      Se hai ricevuto un <strong>link di configurazione</strong>, aprilo: compila tutto da solo.</p>
+    <div class="setup-head"><h2 id="setupTitle">Collega l'app</h2><button class="btn" id="btnCloseSetup">Chiudi</button></div>
+    <details class="sez" id="sezConn"><summary>Collegamento al server</summary><div class="in">
+    <p class="note" id="setupIntro">Il modo piu semplice: apri il <strong>link di invito</strong> che ti hanno mandato e tocca "Collega l'app".
+      Altrimenti scrivi qui l'indirizzo del server e il codice gruppo.</p>
     <label for="inServer">Indirizzo server</label>
     <input id="inServer" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="es. 130.61.10.20:8787">
     <label for="inCode">Codice gruppo</label>
     <input id="inCode" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="codice">
     <div class="row">
       <button class="btn primary" id="btnSave">Salva e collega</button>
-      <button class="btn quiet" id="btnCloseSetup">Chiudi</button>
     </div>
     <div class="msg" id="setupMsg"></div>
-    <div id="rotBox" hidden>
-      <h3>Sequenza dei turni</h3>
+    <div id="invitoBox" hidden>
+      <p class="note" style="margin-top:16px"><strong>Link di invito</strong>: mandalo nel gruppo di famiglia. Chi lo apre scarica l'app
+        e la collega con un tocco, senza scrivere niente. Contiene il codice gruppo: mandalo solo a chi deve usare l'app.</p>
+      <div class="row"><button class="btn primary" id="btnInvito">Condividi il link di invito</button><button class="btn" id="btnInvitoCopia">Copia</button></div>
+    </div>
+    </div></details>
+    <div id="rotBox" hidden><details class="sez"><summary>Sequenza dei turni</summary><div class="in">
       <p class="note">I turni si ripetono in quest'ordine, senza fine. Puoi cambiare l'ordine o le persone:
         la nuova sequenza vale dal turno che scegli in poi, e quel turno tocca al <strong>primo</strong> della lista.
         I turni precedenti e i cambi gia accettati restano come sono.</p>
@@ -304,16 +321,14 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
       <p class="note" id="rotPreview" style="margin-top:8px"></p>
       <div class="row"><button class="btn primary" id="btnRotSave">Salva sequenza</button></div>
       <div class="msg" id="rotMsg"></div>
-    </div>
-    <div id="saldiBox" hidden>
-      <h3>Crediti e debiti di tutti</h3>
+    </div></details></div>
+    <div id="saldiBox" hidden><details class="sez"><summary>Crediti e debiti di tutti</summary><div class="in">
       <p class="note">Bilancio di ognuno con i cambi accettati: <strong>+</strong> = turni che gli altri gli devono, <strong>−</strong> = turni che deve agli altri.</p>
       <div class="per" id="bilList"></div>
       <p class="note" style="margin-top:14px"><strong>Chi deve a chi</strong></p>
       <div class="per" id="bilPairs"></div>
-    </div>
-    <div id="perBox" hidden>
-      <h3>Turni infrasettimanali</h3>
+    </div></details></div>
+    <div id="perBox" hidden><details class="sez"><summary>Turni infrasettimanali</summary><div class="in">
       <p class="note">Aggiungi turni notturni in giorni feriali: ogni turno va dalla sera di un giorno al mattino dopo.
         Scegli la prima e l'ultima notte: si crea un turno per ogni notte (oppure solo per un giorno della settimana). Puoi assegnarli a rotazione
         oppure lasciarli <strong>liberi</strong>: ognuno potra prenderne uno o piu dal calendario. Tutti ricevono una notifica.</p>
@@ -340,12 +355,14 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
       <div class="row"><button class="btn primary" id="btnPerAdd">Aggiungi periodo</button></div>
       <div class="msg" id="perMsg"></div>
       <div id="perList"></div>
-    </div>
+    </div></details></div>
+    <details class="sez"><summary>Versione dell'app</summary><div class="in">
     <div class="ver" id="verBox">
       <p class="note">Versione installata: <strong class="mono" id="verName"></strong></p>
       <div class="row"><button class="btn" id="btnCheckUpd">Controlla aggiornamenti</button></div>
       <div class="msg" id="updMsg"></div>
     </div>
+    </div></details>
   </div>
 </div>
 
@@ -450,6 +467,7 @@ let sumYear = new Date().getFullYear();
 let rotDraft = null;        // sequenza in modifica nelle impostazioni
 let adminCode = null;       // codice impostazioni, solo finche le impostazioni restano aperte
 let showPassati = false;
+let soloMiei = localStorage.getItem("turnipv_solo_miei") === "1";
 let currentTab = "tab-cal";
 let updateInfo = null;
 const today = new Date(); today.setHours(0,0,0,0);
@@ -576,11 +594,12 @@ function renderList(){
   const list = document.getElementById("list");
   const filtered = rows.filter(r => {
     if(!showPassati && r.dd2 < today) return false;
+    if(soloMiei && me) return assignedPerson(r) === me;
     if(activePerson === "Liberi") return isFree(r);
     if(activePerson !== "Tutti" && assignedPerson(r) !== activePerson) return false;
     return true;
   });
-  if(!filtered.length){ list.innerHTML = `<div class="empty">${rows.length ? "Nessun turno trovato per questo filtro." : ""}</div>`; return; }
+  if(!filtered.length){ list.innerHTML = `<div class="empty">${!rows.length ? "" : soloMiei && me ? "Non hai turni in programma." : "Nessun turno trovato per questo filtro."}</div>`; return; }
   const canAct = online !== false;
   let html = "", lastMese = null;
   for(const r of filtered){
@@ -783,6 +802,13 @@ function ask(title, text, opts){
   });
 }
 bindSwitch("togglePassati", () => showPassati, v => showPassati = v);
+bindSwitch("toggleMiei", () => soloMiei, v => {
+  if(v && !me){ showToast("Scegli prima chi sei (\"Tu sei\", in alto)."); return; }
+  soloMiei = v; localStorage.setItem("turnipv_solo_miei", v ? "1" : "0");
+  document.getElementById("chipRow").style.opacity = v ? ".4" : "";
+});
+document.getElementById("toggleMiei").setAttribute("aria-pressed", String(soloMiei));
+document.getElementById("chipRow").style.opacity = soloMiei ? ".4" : "";
 
 function selectTab(id){
   currentTab = id;
@@ -801,6 +827,8 @@ function openSetup(first, msg){
   document.getElementById("setup").hidden = false;
   document.getElementById("setupTitle").textContent = first ? "Collega l'app" : "Impostazioni";
   document.getElementById("btnCloseSetup").hidden = !cfgOk();
+  document.getElementById("sezConn").open = first || !cfgOk() || !!msg;
+  document.getElementById("invitoBox").hidden = !(cfgOk() && adminCode);
   document.getElementById("inServer").value = cfg.server || "";
   document.getElementById("inCode").value = cfg.code || "";
   document.getElementById("verName").textContent = cfg.versionName || "";
@@ -991,6 +1019,15 @@ function renderPerList(){
     else perMsg((r.data && r.data.error) || "Non riuscito.", "err");
   }));
 }
+function linkInvito(){ return cfg.server.replace(/\/+$/, "") + "/invito#" + encodeURIComponent(cfg.code); }
+document.getElementById("btnInvito").addEventListener("click", () => {
+  const t = `Turni PV: apri questo link dal telefono per scaricare l'app e collegarla:\n${linkInvito()}`;
+  if(native && native.share) native.share(t); else showToast("Disponibile nell'app");
+});
+document.getElementById("btnInvitoCopia").addEventListener("click", async () => {
+  try{ await navigator.clipboard.writeText(linkInvito()); showToast("Link copiato."); }
+  catch(e){ if(native && native.share) native.share(linkInvito()); }
+});
 function closeSetup(){ document.getElementById("setup").hidden = true; adminCode = null; }
 document.getElementById("btnSettings").addEventListener("click", async () => {
   if(!cfgOk()){ openSetup(true); return; }
