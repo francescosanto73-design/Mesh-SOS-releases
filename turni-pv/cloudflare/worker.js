@@ -123,7 +123,7 @@ function personeDa(segs, giorno) {
 function extraRow(r) {
   const d2 = toDate(r.d2);
   return { id: r.id, d1: r.d1, d2: r.d2, tipo: "infrasettimanale", fest: "", tit: r.titolare || "", cam: "",
-    libero: !r.titolare, periodo: r.periodo, proposta: false, mese: `${MESI_LUNGHI[d2.getUTCMonth()]} ${d2.getUTCFullYear()}` };
+    libero: !r.titolare, periodo: r.periodo, motivo: r.motivo || "", proposta: false, mese: `${MESI_LUNGHI[d2.getUTCMonth()]} ${d2.getUTCFullYear()}` };
 }
 
 /** Il turno con questo id: infrasettimanale ("x" + data), salvato (passato) o calcolato. */
@@ -155,7 +155,8 @@ async function getState(db, url) {
     db.prepare("SELECT * FROM overrides"),
     db.prepare(`SELECT r.*, n.testo AS nota FROM requests r LEFT JOIN note_richieste n ON n.request_id = r.id
       ORDER BY r.created_at DESC LIMIT 200`),
-    db.prepare("SELECT * FROM extra_turni WHERE d1 <= ? ORDER BY d1").bind(fino),
+    db.prepare(`SELECT e.*, p.nota AS motivo FROM extra_turni e LEFT JOIN periodi p ON p.id = e.periodo
+      WHERE e.d1 <= ? ORDER BY e.d1`).bind(fino),
     db.prepare("SELECT * FROM periodi ORDER BY dal"),
     db.prepare("SELECT * FROM eventi ORDER BY id DESC LIMIT 50"),
     db.prepare("SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' GROUP BY from_name, accepted_by"),
@@ -317,7 +318,9 @@ async function addPeriodo(db, body) {
   const segs = await segmenti(db);
   const persone = personeDa(segs, oggi());
   const dal = String(body.dal ?? ""), al = String(body.al ?? ""), giorno = Number(body.giorno);
-  const nota = String(body.nota ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
+  const nota = String(body.nota ?? "").trim().replace(/\s+/g, " ");
+  if (!nota) throw new ApiError(400, "Scrivi la motivazione del periodo");
+  if (nota.length > 30) throw new ApiError(400, "Motivazione troppo lunga (massimo 30 caratteri)");
   if (!DATA.test(dal) || !DATA.test(al) || isNaN(toDate(dal)) || isNaN(toDate(al))) throw new ApiError(400, "Date non valide");
   if (dal < oggi()) throw new ApiError(400, "Il periodo puo iniziare solo da oggi in poi");
   if (dal > ymd(addDays(toDate(oggi()), 365))) throw new ApiError(400, "Il periodo deve iniziare entro un anno da oggi");
@@ -346,7 +349,7 @@ async function addPeriodo(db, body) {
       .bind("x" + d1, pid, d1, ymd(addDays(toDate(d1), 1)), ordine.length ? ordine[i % ordine.length] : null)));
   const g = giorno ? `${GIORNI[giorno]}-${GIORNI[giorno % 7 + 1]}` : "ogni notte";
   stmts.push(db.prepare(BUMP), evento(db, who, `Aggiunti ${date.length} turni infrasettimanali (${g}) dal ${labelFor(dal, al).replace("-", " al ")}` +
-    (ordine.length ? `, a rotazione: ${ordine.join(", ")}` : ": sono liberi, chi può se ne prenda uno o più") + (nota ? `. ${nota}` : "")));
+    (ordine.length ? `, a rotazione: ${ordine.join(", ")}` : ": sono liberi, chi può se ne prenda uno o più") + (nota ? `. Motivo: ${nota}` : "")));
   await db.batch(stmts);
   return { ok: true, id: pid, turni: date.length };
 }
