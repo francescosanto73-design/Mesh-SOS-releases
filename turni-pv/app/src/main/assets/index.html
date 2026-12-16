@@ -190,6 +190,7 @@ details.sez > .in{padding:0 16px 16px;}
 .ev:last-child{border-bottom:0;}
 .ev .t{font-size:.68rem; color:var(--fg-muted); font-family:var(--mono);}
 
+textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
 .fld{width:100%; font:500 .92rem var(--sans); padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--fg); margin-top:4px;}
 .flab{display:block; font-size:.76rem; font-weight:600; color:var(--fg-muted); margin:12px 0 2px;}
 #sezProp{margin:12px 0 4px;}
@@ -273,8 +274,8 @@ details.sez > .in{padding:0 16px 16px;}
           calendario, a tuo nome, solo dopo l'ok dell'amministratore. Tutti ricevono una notifica.</p>
         <label class="flab" for="propData">Notte del (il turno va dalla sera al mattino dopo)</label>
         <input class="fld" id="propData" type="date">
-        <label class="flab" for="propNota">Motivazione (massimo 30 caratteri)</label>
-        <input class="fld" id="propNota" maxlength="30" placeholder="es. mi fermo un giorno in piu">
+        <label class="flab" for="propNota">Motivazione (massimo 300 caratteri)</label>
+        <textarea class="fld" id="propNota" maxlength="300" rows="3" placeholder="es. mi fermo un giorno in piu"></textarea>
         <div class="card-actions"><button class="btn primary" id="btnProp">Invia all'amministratore</button></div>
         <div class="note" id="propMsg" style="margin-top:6px"></div>
         <div id="propList"></div>
@@ -383,8 +384,8 @@ details.sez > .in{padding:0 16px 16px;}
         <option value="rotazione">A rotazione tra le persone scelte</option>
       </select>
       <div class="checks" id="perChi" hidden></div>
-      <label for="perNota">Motivazione (massimo 30 caratteri)</label>
-      <input id="perNota" maxlength="30" placeholder="es. ferie di Natale">
+      <label for="perNota">Motivazione (massimo 300 caratteri)</label>
+      <textarea class="fld" id="perNota" maxlength="300" rows="3" placeholder="es. ferie di Natale"></textarea>
       <p class="note" id="perPreview" style="margin-top:8px"></p>
       <div class="row"><button class="btn primary" id="btnPerAdd">Aggiungi periodo</button></div>
       <div class="msg" id="perMsg"></div>
@@ -601,7 +602,9 @@ function tagsFor(r, full){
   const cam = effectiveCam(r);
   const t = [];
   if(r.fest) t.push(`<span class="tag festivo">${esc(full ? r.fest : r.fest.split(";")[0].trim())}</span>`);
-  if(r.tipo === "infrasettimanale") t.push(`<span class="tag infra">${r.proposto_da ? "aggiunto" : "infrasettimanale"}${r.motivo ? ": " + esc(r.motivo) : ""}</span>`);
+  // Nella lista la motivazione (fino a 300 caratteri) va sotto, per intero; nel riquadro in alto solo l'inizio.
+  const breve = r.motivo && r.motivo.length > 28 ? r.motivo.slice(0, 27) + "…" : r.motivo;
+  if(r.tipo === "infrasettimanale") t.push(`<span class="tag infra">${r.proposto_da ? "aggiunto" : "infrasettimanale"}${!full && breve ? ": " + esc(breve) : ""}</span>`);
   if(isFree(r)) t.push(`<span class="tag libero">libero: chi lo prende?</span>`);
   if(cam && r.tit) t.push(`<span class="tag cambio">cambio: ${esc(cam)} al posto di ${esc(r.tit)}</span>`);
   if(openRequestFor(r.id)) t.push(`<span class="tag open-req">richiesta cambio aperta</span>`);
@@ -667,6 +670,7 @@ function renderList(){
         <div class="card-mid">
           <div class="card-name">${free ? "" : personDot(who)}${esc(whoLabel(r))}</div>
           ${sub.length ? `<div class="card-sub">${sub.join("")}</div>` : ""}
+          ${r.motivo ? `<div class="req-note" style="border-left-color:var(--fg-muted)">${esc(r.motivo)}</div>` : ""}
           ${openReq && openReq.nota ? `<div class="req-note">${esc(openReq.from)}: “${esc(openReq.nota)}”</div>` : ""}
           ${actions.length ? `<div class="card-actions">${actions.join("")}</div>` : ""}
         </div>
