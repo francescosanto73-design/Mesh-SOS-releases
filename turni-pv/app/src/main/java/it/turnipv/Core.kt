@@ -21,7 +21,8 @@ class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("turnipv", Context.MODE_PRIVATE)
 
     var server: String
-        get() = sp.getString("server", "") ?: ""
+        // Il server (Cloudflare) e solo in HTTPS: un vecchio indirizzo http:// viene portato a https://.
+        get() = (sp.getString("server", "") ?: "").replaceFirst(Regex("^http://"), "https://")
         set(v) = sp.edit().putString("server", normalizeServer(v)).apply()
     var code: String
         get() = sp.getString("code", "") ?: ""
@@ -55,13 +56,14 @@ class Prefs(ctx: Context) {
     companion object {
         fun normalizeServer(raw: String): String {
             var s = raw.trim().trimEnd('/')
-            if (s.isNotEmpty() && !s.startsWith("http://") && !s.startsWith("https://")) s = "http://$s"
+            if (s.startsWith("http://")) s = "https://" + s.removePrefix("http://")
+            if (s.isNotEmpty() && !s.startsWith("https://")) s = "https://$s"
             return s
         }
     }
 }
 
-/** Chiamate HTTP al servizio sulla VM Oracle. */
+/** Chiamate HTTPS al server Turni PV (Cloudflare Workers). */
 object Api {
     data class Resp(val status: Int, val body: String)
 

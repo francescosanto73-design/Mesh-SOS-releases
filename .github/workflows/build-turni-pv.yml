@@ -1,8 +1,8 @@
 name: Build Turni PV
 # Compila l'app Android Turni PV.
-# Sul branch main, se i Secrets ORACLE_* sono configurati, legge via SSH la chiave
-# di firma conservata sulla VM Oracle, firma l'APK e lo copia sulla VM:
-# i telefoni vedono subito "Nuova versione disponibile".
+# Sul branch main firma l'APK con la chiave fissa (database D1 di Cloudflare, oppure i Secrets
+# TURNI_KEYSTORE_*) e lo pubblica sul branch turni-pv-dist, da cui il server Cloudflare lo distribuisce:
+# i telefoni vedono "Nuova versione disponibile".
 # Non usa le Release del repository (riservate a Mesh SOS).
 on:
   push:
@@ -42,31 +42,12 @@ jobs:
 
       - name: Chiave di firma
         env:
-          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
-          ORACLE_USER: ${{ secrets.ORACLE_USER }}
-          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
           KS_B64: ${{ secrets.TURNI_KEYSTORE_B64 }}
           KS_PW: ${{ secrets.TURNI_KEYSTORE_PASSWORD }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           KS="$RUNNER_TEMP/turnipv.p12"
-          if [ "$ON_MAIN" = "true" ] && [ -n "$ORACLE_SSH_KEY" ] && [ -n "$ORACLE_HOST" ]; then
-            install -d -m 700 ~/.ssh
-            printf '%s\n' "$ORACLE_SSH_KEY" | tr -d '\r' > ~/.ssh/oracle; chmod 600 ~/.ssh/oracle
-            ssh-keyscan -T 15 "$ORACLE_HOST" > ~/.ssh/known_hosts 2>/dev/null || true
-            SSH="ssh -i $HOME/.ssh/oracle -o BatchMode=yes -o ConnectTimeout=20 $ORACLE_USER@$ORACLE_HOST"
-            if $SSH 'sudo test -f /opt/turni-pv/keys/turnipv.p12'; then
-              $SSH 'sudo cat /opt/turni-pv/keys/turnipv.p12' > "$KS"
-              PW="$($SSH 'sudo cat /opt/turni-pv/keys/password.txt' | tr -d '\r\n')"
-              echo "::add-mask::$PW"
-              echo "TURNI_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
-              echo "TURNI_KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
-              echo "SIGNED=oracle" >> "$GITHUB_ENV"
-              exit 0
-            fi
-            echo "::warning::Sulla VM non c'e ancora la chiave: lancia prima il workflow 'Turni PV - installa su Oracle'."
-          fi
           if [ "$ON_MAIN" = "true" ] && [ -n "$KS_B64" ]; then
             printf '%s' "$KS_B64" | base64 -d > "$KS"
             echo "::add-mask::$KS_PW"
@@ -153,25 +134,6 @@ jobs:
             turni-pv-*.apk
             version.json
 
-      - name: Pubblica sulla VM Oracle
-        if: env.SIGNED == 'oracle'
-        env:
-          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
-          ORACLE_USER: ${{ secrets.ORACLE_USER }}
-        run: |
-          SSH="ssh -i $HOME/.ssh/oracle -o BatchMode=yes -o ConnectTimeout=20 $ORACLE_USER@$ORACLE_HOST"
-          APK="turni-pv-$TURNI_VERSION_CODE.apk"
-          $SSH 'rm -rf /tmp/turnipv-up && mkdir -m 755 /tmp/turnipv-up'
-          scp -i ~/.ssh/oracle -o BatchMode=yes "$APK" version.json "$ORACLE_USER@$ORACLE_HOST:/tmp/turnipv-up/"
-          # L'APK prima, version.json per ultimo: l'app vede la nuova versione solo quando l'APK e gia al suo posto.
-          $SSH "set -e; U=/opt/turni-pv/updates; cd /tmp/turnipv-up
-            sudo install -m 644 -o turnipv -g turnipv '$APK' \$U/'$APK'
-            sudo install -m 644 -o turnipv -g turnipv '$APK' \$U/turni-pv.apk
-            sudo install -m 644 -o turnipv -g turnipv version.json \$U/version.json
-            ls -1t \$U/turni-pv-*.apk | tail -n +4 | sudo xargs -r rm -f
-            rm -rf /tmp/turnipv-up"
-          echo "Versione 1.0.$TURNI_VERSION_CODE pubblicata sulla VM Oracle." | tee -a "$GITHUB_STEP_SUMMARY"
-
       - name: Pubblica sul branch turni-pv-dist
         if: env.SIGNED == 'secret' || env.SIGNED == 'cloudflare'
         run: |
@@ -188,4 +150,4 @@ jobs:
 
       - name: Pulizia
         if: always()
-        run: rm -f ~/.ssh/oracle "$RUNNER_TEMP/turnipv.p12"
+        run: rm -f "$RUNNER_TEMP/turnipv.p12"

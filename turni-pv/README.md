@@ -1,77 +1,57 @@
 # Turni PV
 
-App Android per i turni di guardia notturna/festiva, con richieste di cambio condivise.
-I dati e gli aggiornamenti dell'app passano dalla **VM Oracle** (la stessa di Mesh SOS),
-tramite un piccolo servizio separato che non tocca Mesh SOS.
+App Android per i turni di guardia notturna/festiva della famiglia, con richieste di cambio condivise.
+Il server gira su **Cloudflare Workers + D1** (piano gratuito, cartella `cloudflare/`); le notifiche
+istantanee passano da Firebase Cloud Messaging (facoltativo).
 
 ```
-GitHub Actions ──build firmata──▶ branch turni-pv-dist ──ogni 10 min──▶ VM Oracle ──▶ telefoni
-                                                                     (turni + cambi + APK)
+GitHub Actions ──build firmata──▶ branch turni-pv-dist ──▶ Worker Cloudflare (/app/…) ──▶ telefoni
+                                                          (turni, cambi, novità in D1)
 ```
 
 - `app/`: l'app Android (WebView con l'interfaccia in `app/src/main/assets/index.html`).
-- `server/turni_server.py`: il servizio per la VM. Usa solo Python 3, con un database SQLite.
-- `server/install.sh`: installa o aggiorna il servizio sulla VM.
-- `server/aggiorna_app.sh`: scarica sulla VM l'ultima versione dell'APK.
-- `server/crea_chiave.sh`: crea, una volta sola, la chiave di firma dell'APK.
+- `cloudflare/worker.js`, `calendario.js`, `push.js`: il server (API, calendario perpetuo, notifiche).
+- `cloudflare/schema.sql`: lo schema del database D1; `seed.json` + `seed_to_sql.py`: i turni iniziali (storico).
 
-## 1. Installazione da GitHub (consigliata, nessun comando da lanciare)
-
-Su GitHub: Settings > Secrets and variables > Actions > **New repository secret**. Aggiungi:
-
-| Nome | Valore |
-|---|---|
-| `ORACLE_HOST` | IP pubblico della VM |
-| `ORACLE_USER` | utente SSH (`ubuntu` su Ubuntu, `opc` su Oracle Linux) |
-| `ORACLE_SSH_KEY` | tutto il contenuto del file della chiave privata SSH della VM (righe `-----BEGIN` ... `-----END` comprese) |
-| `TURNI_CODE` | un codice gruppo scelto da te (6-64 caratteri: lettere, numeri, `.` `_` `-`) |
-| `TURNI_SEED_JSON` | (facoltativo) turni iniziali diversi da quelli del repository, usati solo alla prima installazione |
-
-Poi: **Actions > "Turni PV - installa su Oracle" > Run workflow**. Il workflow:
-1. si collega alla VM in SSH e installa (o aggiorna) il servizio `turni-pv` sulla porta **8787**, senza toccare Mesh SOS;
-2. crea sulla VM, una volta sola, la chiave di firma dell'app (`/opt/turni-pv/keys`, leggibile solo da root);
-3. controlla se la porta 8787 si raggiunge da Internet;
-4. avvia "Build Turni PV", che firma l'APK con quella chiave e lo copia sulla VM.
-
-Da quel momento ogni modifica a `turni-pv/` su `main` produce una nuova versione, che arriva ai telefoni.
-
-**Porta 8787:** nella console Oracle vai su Networking > Virtual Cloud Networks > (la tua VCN) > Security Lists > Add Ingress Rule:
-source `0.0.0.0/0`, protocollo TCP, porta di destinazione `8787`.
-
-Il repository è pubblico, ma i log non mostrano mai codice, IP o turni. I Secrets non sono visibili a nessuno, nemmeno a te dopo averli salvati.
-Attenzione: chi ha accesso in scrittura al repository può usare la chiave SSH. Se vuoi, usa una chiave dedicata solo a questo.
-
-Fai una copia di `/opt/turni-pv/keys` sulla VM: se la chiave si perde, gli utenti dovranno disinstallare e reinstallare l'app.
-
-## 2. Installazione manuale (alternativa)
-
-Collegato in SSH alla VM:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/francescosanto73-design/Mesh-SOS-releases/main/turni-pv/server/install.sh | sudo bash
-```
-
-Lo script stampa alla fine indirizzo, codice gruppo e link di configurazione. Alla prima installazione carica i turni di `server/seed.json` (o di `/tmp/seed.json`, se presente).
-Comandi utili: `journalctl -u turni-pv -f` (log), `sudo systemctl restart turni-pv`, `sudo cat /etc/turni-pv.env`.
-I dati stanno in `/opt/turni-pv/data/turni.db`.
-
-## 2b. In alternativa: Cloudflare (gratis, senza VM)
-
-Il server dei turni può girare anche su **Cloudflare Workers + D1** (cartella `cloudflare/`),
-con la stessa API: nell'app basta mettere come server `https://turni-pv.<tuo-nome>.workers.dev`.
+## 1. Pubblicare il server (GitHub Actions, nessun comando da lanciare)
 
 1. Crea un account gratuito su cloudflare.com e apri una volta **Workers e Pages**.
 2. **Profilo → API Tokens → Create Token →** modello *Edit Cloudflare Workers*, aggiungi il permesso
    *Account · D1 · Edit*, crea il token.
-3. Secrets del repository: `CLOUDFLARE_API_TOKEN` (il token), `CLOUDFLARE_ACCOUNT_ID`
-   (l'Account ID, in Workers e Pages a destra), `TURNI_CODE` (il codice gruppo).
-4. **Actions → "Turni PV - pubblica su Cloudflare" → Run workflow.** Crea il database, carica i turni
-   iniziali (solo se vuoto) e pubblica il Worker. L'indirizzo è in Workers e Pages → turni-pv.
+3. Secrets del repository (Settings → Secrets and variables → Actions):
 
-Gli aggiornamenti dell'app arrivano dal branch `turni-pv-dist`. La chiave di firma fissa si crea da sola
-alla prima compilazione su main e resta nel database D1 privato (tabella `firma`, mai letta dal Worker);
-in alternativa si possono usare i Secrets `TURNI_KEYSTORE_B64` e `TURNI_KEYSTORE_PASSWORD` (`server/crea_chiave.sh`).
-Prima installazione sui telefoni: `https://turni-pv.<tuo-nome>.workers.dev/app/turni-pv.apk`.
+| Nome | Valore |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | il token del punto 2 |
+| `CLOUDFLARE_ACCOUNT_ID` | l'Account ID (Workers e Pages, a destra) |
+| `TURNI_CODE` | il codice gruppo (6-64 caratteri: lettere, numeri, `.` `_` `-`) |
+| `TURNI_ADMIN_CODE` | il codice delle impostazioni (4-64 caratteri, diverso dal codice gruppo) |
+| `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_GOOGLE_SERVICES` | facoltativi, per le notifiche istantanee (vedi sotto) |
+
+4. **Actions → "Turni PV - pubblica su Cloudflare" → Run workflow.** Crea il database, carica i turni
+   iniziali (solo se vuoto) e pubblica il Worker. Parte da solo a ogni modifica di `turni-pv/cloudflare/` su `main`.
+
+Il repository è pubblico, ma i log non mostrano mai codici, indirizzo o turni.
+
+## 2. Versioni dell'app
+
+Ogni modifica a `turni-pv/` su `main` avvia "Build Turni PV": firma l'APK con la chiave fissa e lo pubblica sul
+branch `turni-pv-dist`; il Worker lo distribuisce e i telefoni vedono "Nuova versione disponibile".
+La chiave di firma si crea da sola alla prima compilazione e resta nel database D1 privato (tabella `firma`,
+mai letta dal Worker); in alternativa si possono usare i Secrets `TURNI_KEYSTORE_B64` e `TURNI_KEYSTORE_PASSWORD`
+(un file PKCS12 con alias `turnipv`). Senza chiave la build produce solo un APK di prova (debug), non pubblicato.
+Non usa le Release del repository (riservate a Mesh SOS).
+
+Per mostrare una nota agli utenti: Actions → Build Turni PV → Run workflow → campo "note".
+
+## 3. Installare l'app sui telefoni
+
+Dalle impostazioni dell'app (Collegamento al server) l'amministratore condivide il **link di invito**
+(`https://<server>/invito#<codice>`): chi lo apre scarica l'app e la collega con un tocco. Il codice sta dopo `#`,
+quindi non arriva al server. In alternativa: scarica `https://<server>/app/turni-pv.apk`, poi inserisci a mano
+indirizzo e codice gruppo. In alto si sceglie "Tu sei".
+
+"Tu sei" si basa sulla fiducia: chiunque abbia il codice gruppo può agire a nome di un altro.
 
 ## Turni infrasettimanali, saldo dei cambi, novità (server Cloudflare)
 
@@ -112,26 +92,3 @@ Alle impostazioni dell'app si entra solo con il **codice impostazioni**, il Secr
 (4-64 caratteri, diverso dal codice gruppo); senza quel Secret le impostazioni restano bloccate.
 La sequenza si cambia dall'app (**Impostazioni → Sequenza dei turni**): vale dal turno scelto in poi, e quel turno
 tocca al primo della lista. I turni passati restano quelli salvati. Ogni richiesta di cambio richiede un commento.
-Il server Python per la VM (`server/`) non ha queste funzioni: è la versione precedente.
-
-## 3. Versioni dell'app
-
-- **Con i Secrets `ORACLE_*`** (sezione 1): la build su `main` firma con la chiave della VM e pubblica direttamente sulla VM.
-- **In alternativa**, con `crea_chiave.sh` e i Secrets `TURNI_KEYSTORE_B64` / `TURNI_KEYSTORE_PASSWORD`, la build pubblica sul branch `turni-pv-dist`, e la VM lo scarica ogni 10 minuti.
-- Senza nessuno dei due, la build produce solo un APK di prova (debug), che non viene pubblicato.
-
-Per mostrare una nota agli utenti: Actions > Build Turni PV > Run workflow > campo "note".
-
-## 4. Installare l'app sui telefoni
-
-1. Dal telefono apri `http://IP-DELLA-VM:8787/app/turni-pv.apk` e installa (consenti "origini sconosciute").
-2. Inserisci indirizzo (`IP-DELLA-VM:8787`) e codice gruppo. In alternativa apri un link di configurazione
-   `turnipv://config?server=http%3A%2F%2FIP-DELLA-VM%3A8787&code=CODICE`, da mandare in famiglia su WhatsApp.
-3. In alto scegli "Tu sei". Al primo aggiornamento Android chiede di consentire a Turni PV di installare app.
-
-## Note
-
-- Il collegamento è in `http` semplice: il codice gruppo e i turni passano in chiaro. Per usare HTTPS serve un dominio
-  (si può aggiungere dopo, ad esempio con Caddy, cambiando solo l'indirizzo nell'app).
-- "Tu sei" si basa sulla fiducia, come nella versione web: chiunque abbia il codice gruppo può agire a nome di un altro.
-- Per cambiare i turni (confermare le proposte, aggiungere mesi) si modifica il database sulla VM. Lo schema è in `turni_server.py`.

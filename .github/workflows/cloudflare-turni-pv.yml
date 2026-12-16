@@ -97,7 +97,7 @@ jobs:
                | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["results"][0]["n"])')"
           if [ "$N" = "0" ]; then
             echo "Database vuoto: carico i turni iniziali"
-            python3 seed_to_sql.py ../server/seed.json > /tmp/seed.sql
+            python3 seed_to_sql.py seed.json > /tmp/seed.sql
             $W d1 execute turni-pv --remote --yes --file /tmp/seed.sql > /tmp/seed.log 2>&1 || { tail -5 /tmp/seed.log; exit 1; }
           else
             echo "Il database contiene già i turni: non lo tocco."
