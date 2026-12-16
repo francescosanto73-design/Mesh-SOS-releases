@@ -1,0 +1,10 @@
+<resources>
+    <!-- Da Android 8.1: barra in basso chiara con tasti scuri, ben visibili. -->
+    <style name="Theme.TurniPV" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#F4F1EC</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+</resources>
