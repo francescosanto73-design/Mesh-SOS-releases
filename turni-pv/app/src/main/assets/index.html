@@ -319,8 +319,8 @@ h2.sec{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:v
         <option value="rotazione">A rotazione tra le persone scelte</option>
       </select>
       <div class="checks" id="perChi" hidden></div>
-      <label for="perNota">Nota (facoltativa)</label>
-      <input id="perNota" maxlength="120" placeholder="es. estate, ferie di …">
+      <label for="perNota">Motivazione (massimo 30 caratteri)</label>
+      <input id="perNota" maxlength="30" placeholder="es. ferie di Natale">
       <p class="note" id="perPreview" style="margin-top:8px"></p>
       <div class="row"><button class="btn primary" id="btnPerAdd">Aggiungi periodo</button></div>
       <div class="msg" id="perMsg"></div>
@@ -529,7 +529,7 @@ function tagsFor(r, full){
   const cam = effectiveCam(r);
   const t = [];
   if(r.fest) t.push(`<span class="tag festivo">${esc(full ? r.fest : r.fest.split(";")[0].trim())}</span>`);
-  if(r.tipo === "infrasettimanale") t.push(`<span class="tag infra">infrasettimanale</span>`);
+  if(r.tipo === "infrasettimanale") t.push(`<span class="tag infra">infrasettimanale${r.motivo ? ": " + esc(r.motivo) : ""}</span>`);
   if(isFree(r)) t.push(`<span class="tag libero">libero: chi lo prende?</span>`);
   if(cam && r.tit) t.push(`<span class="tag cambio">cambio: ${esc(cam)} al posto di ${esc(r.tit)}</span>`);
   if(openRequestFor(r.id)) t.push(`<span class="tag open-req">richiesta cambio aperta</span>`);
@@ -909,6 +909,8 @@ document.getElementById("btnPerAdd").addEventListener("click", async () => {
   if(!ds) return perMsg("Scegli le date di inizio e fine (la fine dopo l'inizio).", "err");
   if(!ds.length) return perMsg("Nel periodo non c'e nessuna notte libera.", "err");
   if(ds.length > 120) return perMsg("Troppi turni in una volta (massimo 120): accorcia il periodo.", "err");
+  const motivo = document.getElementById("perNota").value.trim();
+  if(!motivo){ document.getElementById("perNota").focus(); return perMsg("Scrivi la motivazione del periodo.", "err"); }
   const modo = document.getElementById("perModo").value;
   if(modo === "rotazione" && !perDraft.length) return perMsg("Scegli almeno una persona per la rotazione.", "err");
   const okk = await ask("Aggiungere il periodo?", document.getElementById("perPreview").textContent + " Tutti riceveranno una notifica.", {ok: "Aggiungi"});
