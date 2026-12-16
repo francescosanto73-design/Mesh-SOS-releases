@@ -324,7 +324,7 @@ async function addPeriodo(db, body) {
   const dal = String(body.dal ?? ""), al = String(body.al ?? ""), giorno = Number(body.giorno);
   const nota = String(body.nota ?? "").trim().replace(/\s+/g, " ");
   if (!nota) throw new ApiError(400, "Scrivi la motivazione del periodo");
-  if (nota.length > 30) throw new ApiError(400, "Motivazione troppo lunga (massimo 30 caratteri)");
+  if (nota.length > MAX_NOTA) throw new ApiError(400, `Motivazione troppo lunga (massimo ${MAX_NOTA} caratteri)`);
   if (!DATA.test(dal) || !DATA.test(al) || isNaN(toDate(dal)) || isNaN(toDate(al))) throw new ApiError(400, "Date non valide");
   if (dal < oggi()) throw new ApiError(400, "Il periodo puo iniziare solo da oggi in poi");
   if (dal > ymd(addDays(toDate(oggi()), 365))) throw new ApiError(400, "Il periodo deve iniziare entro un anno da oggi");
@@ -433,7 +433,7 @@ async function proponiTurno(db, body) {
   if (!DATA.test(d1) || isNaN(toDate(d1))) throw new ApiError(400, "Data non valida");
   const nota = String(body.nota ?? "").trim().replace(/\s+/g, " ");
   if (!nota) throw new ApiError(400, "Scrivi la motivazione");
-  if (nota.length > 30) throw new ApiError(400, "Motivazione troppo lunga (massimo 30 caratteri)");
+  if (nota.length > MAX_NOTA) throw new ApiError(400, `Motivazione troppo lunga (massimo ${MAX_NOTA} caratteri)`);
   const g = oggi();
   if (d1 < ymd(addDays(toDate(g), -60))) throw new ApiError(400, "Si possono aggiungere turni fino a 60 giorni fa");
   if (d1 > ymd(addDays(toDate(g), 365))) throw new ApiError(400, "Si possono aggiungere turni fino a un anno da oggi");
