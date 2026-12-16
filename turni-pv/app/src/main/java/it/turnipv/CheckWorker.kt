@@ -26,6 +26,7 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
     override fun doWork(): Result {
         val prefs = Prefs(applicationContext)
         if (!prefs.configured) return Result.success()
+        Push.init(applicationContext)
         val state = fetchState(prefs)
         if (state != null) {
             checkEvents(applicationContext, prefs, state)
@@ -115,6 +116,14 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
             }.toSet()
         }
 
+        /** Notifica di una novita (stesso id = stessa notifica, cosi push e controllo periodico non la duplicano). */
+        fun notifyEvent(ctx: Context, prefs: Prefs, id: Long, autore: String, testo: String) {
+            val me = prefs.me
+            if (me.isNotEmpty() && autore == me) return
+            val title = if (me.isNotEmpty() && testo.contains(me)) "Turni PV – ti riguarda" else "Turni PV"
+            Notifier.show(ctx, Notifier.CH_CAMBI, ("ev:$id").hashCode(), title, testo)
+        }
+
         /** Ogni cambiamento fatto da un altro (richieste, cambi, turni infrasettimanali, sequenza) -> notifica. */
         fun checkEvents(ctx: Context, prefs: Prefs, state: JSONObject) {
             if (!state.has("eventi")) return
@@ -127,10 +136,7 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
             if (nuove.size > 4) {
                 Notifier.show(ctx, Notifier.CH_CAMBI, 7001, "Turni PV: ${nuove.size} novità",
                     nuove.takeLast(4).joinToString("\n") { it.third })
-            } else for ((id, _, testo) in nuove) {
-                val title = if (me.isNotEmpty() && testo.contains(me)) "Turni PV – ti riguarda" else "Turni PV"
-                Notifier.show(ctx, Notifier.CH_CAMBI, ("ev:$id").hashCode(), title, testo)
-            }
+            } else for ((id, autore, testo) in nuove) notifyEvent(ctx, prefs, id, autore, testo)
             if (max > last) prefs.lastEvent = max
         }
     }

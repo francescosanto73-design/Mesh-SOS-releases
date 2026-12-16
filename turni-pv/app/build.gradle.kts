@@ -5,6 +5,8 @@ plugins {
 
 // Numero di versione: lo passa GitHub Actions (numero dell'esecuzione), cosi ogni build e piu nuova della precedente.
 val vCode = (System.getenv("TURNI_VERSION_CODE") ?: "1").toInt()
+// Configurazione Firebase (notifiche istantanee): la passa GitHub Actions dai secret. Vuota = senza Firebase.
+fun envStr(k: String) = "\"" + (System.getenv(k) ?: "").replace("\\", "").replace("\"", "") + "\""
 val ksFile = System.getenv("TURNI_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
 
 android {
@@ -17,6 +19,10 @@ android {
         targetSdk = 34
         versionCode = vCode
         versionName = "1.0.$vCode"
+        buildConfigField("String", "FCM_APP_ID", envStr("FCM_APP_ID"))
+        buildConfigField("String", "FCM_API_KEY", envStr("FCM_API_KEY"))
+        buildConfigField("String", "FCM_PROJECT_ID", envStr("FCM_PROJECT_ID"))
+        buildConfigField("String", "FCM_SENDER_ID", envStr("FCM_SENDER_ID"))
     }
 
     signingConfigs {
@@ -38,6 +44,7 @@ android {
             if (ksFile != null) signingConfig = signingConfigs.getByName("release")
         }
     }
+    buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -50,4 +57,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.0")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.work:work-runtime:2.9.1")
+    implementation("com.google.firebase:firebase-messaging:24.0.0")
+    implementation("androidx.fragment:fragment:1.8.2") // Firebase ne porta una versione vecchia
+
 }

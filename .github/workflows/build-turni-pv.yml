@@ -90,6 +90,33 @@ jobs:
           fi
           echo "::notice::Compilo una versione di prova (debug), non pubblicata."
 
+      - name: Configurazione Firebase (notifiche istantanee)
+        env:
+          GS: ${{ secrets.FIREBASE_GOOGLE_SERVICES }}
+        run: |
+          if [ -z "$GS" ]; then echo "::notice::Manca il Secret FIREBASE_GOOGLE_SERVICES: app senza notifiche istantanee."; exit 0; fi
+          printf '%s' "$GS" > "$RUNNER_TEMP/gs.json"
+          python3 - "$RUNNER_TEMP/gs.json" <<'PY' >> "$GITHUB_ENV"
+          import json, sys
+          try:
+              d = json.load(open(sys.argv[1], encoding="utf-8-sig"))
+          except Exception:
+              print("::error::FIREBASE_GOOGLE_SERVICES non e un JSON valido: incolla tutto il contenuto di google-services.json.", file=sys.stderr); sys.exit(1)
+          pi = d.get("project_info", {})
+          cl = [c for c in d.get("client", []) if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "it.turnipv.app"]
+          if not cl:
+              found = [c.get("client_info", {}).get("android_client_info", {}).get("package_name") for c in d.get("client", [])]
+              print(f"::error::In google-services.json non c'e l'app Android 'it.turnipv.app' (trovate: {found}).", file=sys.stderr); sys.exit(1)
+          c = cl[0]
+          vals = {"FCM_APP_ID": c["client_info"]["mobilesdk_app_id"], "FCM_API_KEY": c["api_key"][0]["current_key"],
+                  "FCM_PROJECT_ID": pi["project_id"], "FCM_SENDER_ID": pi["project_number"]}
+          for k, v in vals.items():
+              print(f"::add-mask::{v}", file=sys.stderr)
+              print(f"{k}={v}")
+          PY
+          rm -f "$RUNNER_TEMP/gs.json"
+          echo "Configurazione Firebase caricata."
+
       - name: Compila
         run: |
           if [ -n "${SIGNED:-}" ]; then

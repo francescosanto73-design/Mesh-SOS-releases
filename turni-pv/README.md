@@ -84,6 +84,19 @@ Prima installazione sui telefoni: `https://turni-pv.<tuo-nome>.workers.dev/app/t
 - **Novità**: ogni cambiamento (richieste, cambi accettati, turni infrasettimanali, sequenza) finisce in un registro sul
   server; l'app lo mostra nel tab Cambi e avvisa con una notifica tutti gli altri (controllo in background ogni ~15 minuti).
 
+## Notifiche istantanee (Firebase Cloud Messaging, facoltativo)
+
+Senza Firebase i telefoni controllano il server ogni ~15 minuti. Con Firebase ogni novità arriva subito:
+il Worker la manda all'argomento del gruppo (`turni_` + impronta del codice gruppo) e l'app, iscritta a quell'argomento,
+mostra la notifica (non a chi ha fatto la modifica). Servono due Secret del repository:
+
+- `FIREBASE_GOOGLE_SERVICES`: tutto il contenuto di `google-services.json` dell'app Android `it.turnipv.app`
+  (usato dalla build dell'app);
+- `FIREBASE_SERVICE_ACCOUNT`: tutto il contenuto del file JSON della chiave privata dell'account di servizio
+  (Impostazioni progetto → Account di servizio → Genera nuova chiave privata; usato dal Worker per inviare).
+
+Dopo averli salvati, rilancia i workflow "Turni PV - pubblica su Cloudflare" e "Build Turni PV".
+
 ## Calendario perpetuo (server Cloudflare)
 
 Il server Cloudflare calcola i turni da solo, senza fine:

@@ -3,6 +3,7 @@ name: Turni PV - pubblica su Cloudflare
 # Pubblica il server dei turni su Cloudflare Workers + D1 (gratuito, nessuna VM).
 # Secrets richiesti: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, TURNI_CODE.
 # Facoltativo: TURNI_ADMIN_CODE (codice per entrare nelle impostazioni dell'app).
+# Facoltativo: FIREBASE_SERVICE_ACCOUNT (file JSON della chiave dell'account di servizio Firebase, per le notifiche istantanee).
 # Il repository è pubblico: questo workflow non stampa mai il codice, l'indirizzo del Worker o i dati dei turni.
 
 on:
@@ -28,6 +29,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       TURNI_CODE: ${{ secrets.TURNI_CODE }}
       TURNI_ADMIN_CODE: ${{ secrets.TURNI_ADMIN_CODE }}
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
     defaults:
       run:
         working-directory: turni-pv/cloudflare
@@ -113,6 +115,22 @@ jobs:
           printf '%s' "$TURNI_CODE" | $W secret put TURNI_CODE > /tmp/secret.log 2>&1 || { tail -5 /tmp/secret.log; exit 1; }
           if [ -n "$TURNI_ADMIN_CODE" ]; then
             printf '%s' "$TURNI_ADMIN_CODE" | $W secret put TURNI_ADMIN_CODE > /tmp/secret.log 2>&1 || { tail -5 /tmp/secret.log; exit 1; }
+          fi
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            # Chiave dell'account di servizio Firebase: controllata e passata al Worker, mai stampata.
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | python3 -c '
+          import json, sys
+          try: d = json.loads(sys.stdin.read().lstrip("\ufeff"))
+          except Exception: sys.exit("FIREBASE_SERVICE_ACCOUNT non e un JSON valido: incolla tutto il file della chiave.")
+          miss = [k for k in ("project_id", "private_key", "client_email") if not d.get(k)]
+          if d.get("type") != "service_account" or miss: sys.exit("FIREBASE_SERVICE_ACCOUNT non sembra la chiave di un account di servizio (Impostazioni progetto > Account di servizio).")
+          sys.stdout.write(json.dumps({k: d[k] for k in ("project_id", "private_key", "client_email", "token_uri") if d.get(k)}))
+          ' > /tmp/sa.json || { echo "::error::FIREBASE_SERVICE_ACCOUNT non valido (vedi sopra)."; exit 1; }
+            $W secret put FCM_SERVICE_ACCOUNT < /tmp/sa.json > /tmp/secret.log 2>&1 || { rm -f /tmp/sa.json; tail -5 /tmp/secret.log; exit 1; }
+            rm -f /tmp/sa.json
+            echo "Notifiche istantanee: chiave Firebase impostata."
+          else
+            echo "::notice::Manca il Secret FIREBASE_SERVICE_ACCOUNT: niente notifiche istantanee (resta il controllo ogni ~15 minuti)."
           fi
           URL="$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' /tmp/deploy.log | head -1)"
           echo "::add-mask::$URL"

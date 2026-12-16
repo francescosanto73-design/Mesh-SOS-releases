@@ -39,6 +39,10 @@ class Prefs(ctx: Context) {
     var lastEvent: Long
         get() = sp.getLong("last_event", -1L)
         set(v) = sp.edit().putLong("last_event", v).apply()
+    /** Argomento Firebase a cui il telefono e iscritto. */
+    var pushTopic: String
+        get() = sp.getString("push_topic", "") ?: ""
+        set(v) = sp.edit().putString("push_topic", v).apply()
     var reminded: Set<String>
         get() = sp.getStringSet("reminded", emptySet()) ?: emptySet()
         set(v) = sp.edit().putStringSet("reminded", v).apply()

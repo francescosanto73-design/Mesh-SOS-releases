@@ -68,11 +68,12 @@ class MainActivity : ComponentActivity() {
 
         if (Build.VERSION.SDK_INT >= 33) askNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         CheckWorker.schedule(this)
+        Push.init(this)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (handleConfigLink(intent)) web.reload()
+        if (handleConfigLink(intent)) { Push.init(this); web.reload() }
     }
 
     override fun onResume() {
@@ -115,7 +116,7 @@ class MainActivity : ComponentActivity() {
             .toString()
 
         @JavascriptInterface
-        fun saveConfig(server: String, code: String) { prefs.server = server; prefs.code = code }
+        fun saveConfig(server: String, code: String) { prefs.server = server; prefs.code = code; Push.init(this@MainActivity) }
 
         @JavascriptInterface
         fun setMe(name: String) {
