@@ -37,6 +37,8 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.7 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
 
       - name: Chiave di firma
         env:
@@ -45,6 +47,8 @@ jobs:
           ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
           KS_B64: ${{ secrets.TURNI_KEYSTORE_B64 }}
           KS_PW: ${{ secrets.TURNI_KEYSTORE_PASSWORD }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           KS="$RUNNER_TEMP/turnipv.p12"
           if [ "$ON_MAIN" = "true" ] && [ -n "$ORACLE_SSH_KEY" ] && [ -n "$ORACLE_HOST" ]; then
@@ -70,6 +74,19 @@ jobs:
             echo "TURNI_KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
             echo "SIGNED=secret" >> "$GITHUB_ENV"
             exit 0
+          fi
+          if [ "$ON_MAIN" = "true" ] && [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            # Chiave fissa conservata nel database D1 privato di Cloudflare (tabella "firma"):
+            # creata la prima volta, poi sempre la stessa. Il Worker non legge mai questa tabella.
+            if bash turni-pv/cloudflare/chiave_firma.sh "$KS" "$RUNNER_TEMP/ks_pw"; then
+              PW="$(cat "$RUNNER_TEMP/ks_pw")"; rm -f "$RUNNER_TEMP/ks_pw"
+              echo "::add-mask::$PW"
+              echo "TURNI_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+              echo "TURNI_KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
+              echo "SIGNED=cloudflare" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "::warning::Chiave di firma da Cloudflare non disponibile."
           fi
           echo "::notice::Compilo una versione di prova (debug), non pubblicata."
 
@@ -129,10 +146,11 @@ jobs:
           echo "Versione 1.0.$TURNI_VERSION_CODE pubblicata sulla VM Oracle." | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Pubblica sul branch turni-pv-dist
-        if: env.SIGNED == 'secret'
+        if: env.SIGNED == 'secret' || env.SIGNED == 'cloudflare'
         run: |
           mkdir dist && cp turni-pv-*.apk version.json dist/
-          printf '%s\n' "Branch generato da GitHub Actions (Build Turni PV): ultima versione dell'app, scaricata dalla VM Oracle. Non modificarlo a mano." > dist/README.md
+          cp turni-pv-*.apk dist/turni-pv.apk   # indirizzo fisso per la prima installazione
+          printf '%s\n' "Branch generato da GitHub Actions (Build Turni PV): ultima versione dell'app, distribuita dal server Turni PV. Non modificarlo a mano." > dist/README.md
           cd dist
           git init -q -b turni-pv-dist
           git config user.name "github-actions[bot]"
