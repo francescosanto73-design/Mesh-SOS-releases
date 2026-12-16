@@ -53,6 +53,7 @@ h1{font-family:var(--mono); font-size:1.15rem; font-weight:700; margin:0;}
 .whoami{display:flex; align-items:center; gap:8px; margin-top:12px; font-size:.78rem; color:var(--fg-muted);}
 .whoami b{color:var(--fg); font-size:.86rem; display:flex; align-items:center; gap:6px;}
 .banner.prop{background:var(--warn-bg); color:var(--warn); font-weight:600;}
+.adm-ico{color:var(--accent); font-size:.95rem;}
 .whoami select{font:600 .82rem var(--sans); color:var(--fg); background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:5px 8px;}
 
 main{padding-bottom:48px;}
@@ -271,7 +272,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
           <div class="switch" id="togglePassati" aria-pressed="false" role="switch" tabindex="0"></div>
         </div>
       </div>
-      <details class="sez" id="sezProp"><summary>Aggiungi un turno fatto da te<span class="badge-in" id="propCount"></span></summary><div class="in">
+      <details class="sez" id="sezProp"><summary><span id="propTitolo">Aggiungi un turno fatto da te</span><span class="badge-in" id="propCount"></span></summary><div class="in"><div id="propForm">
         <p class="note">Ti fermi un giorno in piu o fai una notte infrasettimanale non prevista? Indica la notte: il turno entra nel
           calendario, a tuo nome, solo dopo l'ok dell'amministratore. Tutti ricevono una notifica.</p>
         <label class="flab" for="propData">Notte del (il turno va dalla sera al mattino dopo)</label>
@@ -279,7 +280,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
         <label class="flab" for="propNota">Motivazione (massimo 300 caratteri)</label>
         <textarea class="fld" id="propNota" maxlength="300" rows="3" placeholder="es. mi fermo un giorno in piu"></textarea>
         <div class="card-actions"><button class="btn primary" id="btnProp">Invia all'amministratore</button></div>
-        <div class="note" id="propMsg" style="margin-top:6px"></div>
+        <div class="note" id="propMsg" style="margin-top:6px"></div></div>
         <div id="propList"></div>
       </div></details>
       <div id="list"></div>
@@ -504,6 +505,7 @@ let perDraft = null;        // persone scelte per la rotazione di un nuovo perio
 let fino = (new Date().getFullYear() + 2) + "-01-10";
 let sumYear = new Date().getFullYear();
 let rotDraft = null;        // sequenza in modifica nelle impostazioni
+const ADMIN = "Amministratore"; // profilo di chi gestisce il calendario senza fare turni
 let adminMem = null;        // codice impostazioni gia verificato: resta finche l'app e aperta (per approvare dal calendario)
 let adminCode = null;       // codice impostazioni, solo finche le impostazioni restano aperte
 let showPassati = false;
@@ -511,6 +513,10 @@ let soloMiei = localStorage.getItem("turnipv_solo_miei") === "1";
 let currentTab = "tab-cal";
 let updateInfo = null;
 const today = new Date(); today.setHours(0,0,0,0);
+const isAdm = () => me === ADMIN;
+// Sul telefono dell'amministratore il codice resta salvato: impostazioni e approvazioni non lo chiedono piu.
+if(isAdm()) adminMem = localStorage.getItem("turnipv_admin") || null;
+function dimenticaAdmin(){ adminMem = null; try{ localStorage.removeItem("turnipv_admin"); }catch(e){} }
 
 try{
   const cached = JSON.parse(localStorage.getItem("turnipv_state") || "null");
@@ -588,8 +594,9 @@ function renderWhoami(){
   const name = document.getElementById("whoName");
   // Il profilo si sceglie una volta sola: poi resta fisso (lo puo cambiare solo l'amministratore dalle impostazioni).
   sel.hidden = !!me; name.hidden = !me;
-  if(me){ name.innerHTML = personDot(me) + esc(me); return; }
-  sel.innerHTML = `<option value="">— scegli chi sei —</option>` + people.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+  if(me){ name.innerHTML = isAdm() ? `<span class="adm-ico">&#9881;</span>${ADMIN}` : personDot(me) + esc(me); return; }
+  sel.innerHTML = `<option value="">— scegli chi sei —</option>` + people.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("")
+    + `<option value="${ADMIN}">${ADMIN} (non fa turni)</option>`;
   sel.value = "";
 }
 
@@ -659,9 +666,9 @@ function renderList(){
     const who = assignedPerson(r), free = !who;
     const openReq = openRequestFor(r.id);
     const actions = [];
-    if(canAct && !isPast && free) actions.push(me ? `<button class="btn primary" data-action="take" data-id="${esc(r.id)}">Mi prendo questo turno</button>`
+    if(canAct && !isPast && free && !isAdm()) actions.push(me ? `<button class="btn primary" data-action="take" data-id="${esc(r.id)}">Mi prendo questo turno</button>`
       : `<span class="note">Scegli chi sei, in alto, per prenderlo.</span>`);
-    if(me && canAct && !isPast){
+    if(me && !isAdm() && canAct && !isPast){
       if(!openReq && who === me) actions.push(`<button class="btn" data-action="request" data-id="${esc(r.id)}">Chiedi il cambio</button>`);
       if(openReq && openReq.from === me) actions.push(`<button class="btn quiet" data-action="cancel" data-id="${esc(openReq.id)}">Annulla richiesta</button>`);
       if(openReq && openReq.from !== me) actions.push(`<button class="btn primary" data-action="accept" data-id="${esc(openReq.id)}">Prendi tu questo turno</button>`);
@@ -731,6 +738,7 @@ function renderSwapTab(){
   const canAct = online !== false;
 
   document.getElementById("swapStatusCard").innerHTML = `<p class="note">${
+    isAdm() ? "Profilo amministratore: vedi tutte le richieste di cambio, ma non ne chiedi né ne accetti." :
     !me ? "Scegli chi sei in alto (\"Tu sei\") per poter chiedere o accettare un cambio." :
     !canAct ? "Server non raggiungibile: richieste e accettazioni riprendono appena torna la connessione." :
     `Tocca <strong>"Chiedi il cambio"</strong> su un tuo turno, nel tab Calendario, e scrivi il motivo. Il primo che accetta se lo prende.`}</p>`;
@@ -740,7 +748,7 @@ function renderSwapTab(){
       <div class="swap-top"><span class="swap-date mono">${esc(q.shift_label)}</span><span class="swap-status open">aperta</span></div>
       <div class="swap-who"><b>${esc(q.from)}</b> cede il turno di ${esc(q.mese || "")}</div>
       ${q.nota ? `<div class="req-note">“${esc(q.nota)}”</div>` : ""}
-      ${me && canAct && q.from !== me ? `<div class="card-actions"><button class="btn primary" data-action="accept" data-id="${esc(q.id)}">Prendi tu questo turno</button></div>` : ""}
+      ${me && !isAdm() && canAct && q.from !== me ? `<div class="card-actions"><button class="btn primary" data-action="accept" data-id="${esc(q.id)}">Prendi tu questo turno</button></div>` : ""}
       ${me && canAct && q.from === me ? `<div class="card-actions"><button class="btn quiet" data-action="cancel" data-id="${esc(q.id)}">Annulla richiesta</button></div>` : ""}
     </div>`).join("") : `<div class="empty">Nessuna richiesta aperta.</div>`;
 
@@ -753,12 +761,12 @@ function renderSwapTab(){
 
   const saldi = (state && state.saldi) || [];
   const mio = s => me && (s.deve === me || s.a === me);
-  // Solo i saldi di chi usa il telefono; il quadro di tutti e nelle impostazioni (amministratore).
-  const ord = saldi.filter(mio).sort((x, y) => y.turni - x.turni);
-  document.getElementById("saldiCard").innerHTML = `<h2 class="sec">Il tuo saldo dei cambi</h2>` + (ord.length ? ord.map(s => `
+  // Solo i saldi di chi usa il telefono; l'amministratore li vede tutti.
+  const ord = saldi.filter(s => isAdm() || mio(s)).sort((x, y) => y.turni - x.turni);
+  document.getElementById("saldiCard").innerHTML = `<h2 class="sec">${isAdm() ? "Saldo dei cambi di tutti" : "Il tuo saldo dei cambi"}</h2>` + (ord.length ? ord.map(s => `
     <div class="saldo ${mio(s) ? "mine" : ""}">${personDot(s.deve)}<span>${s.deve === me ? "Tu devi" : esc(s.deve) + " deve"}
       ${s.turni === 1 ? "un turno" : s.turni + " turni"} a ${s.a === me ? "te" : esc(s.a)}</span><span class="n">${s.turni}</span></div>`).join("")
-    : `<p class="note">${me ? "Sei in pari: non devi turni a nessuno e nessuno ne deve a te." : "Scegli chi sei, in alto, per vedere il tuo saldo."}</p>`) +
+    : `<p class="note">${isAdm() ? "Tutti in pari: nessuno deve turni a nessuno." : me ? "Sei in pari: non devi turni a nessuno e nessuno ne deve a te." : "Scegli chi sei, in alto, per vedere il tuo saldo."}</p>`) +
     `<p class="note" style="margin-top:8px">Ogni cambio accettato: chi cede il turno ne deve uno a chi lo prende. Un cambio in senso opposto tra le stesse due persone azzera il debito.</p>`;
   const ev = eventi();
   document.getElementById("eventiList").innerHTML = ev.length ? ev.slice(0, 25).map(e => `
@@ -779,6 +787,8 @@ function propLabel(q){ const a = parseD(q.d1), b = parseD(q.d2); return `${wd(a)
 function renderProposte(){
   const att = proposte().filter(q => q.stato === "attesa");
   document.getElementById("propCount").textContent = att.length ? ` · ${att.length} in attesa` : "";
+  document.getElementById("propForm").hidden = isAdm();
+  document.getElementById("propTitolo").textContent = isAdm() ? "Turni proposti da approvare" : "Aggiungi un turno fatto da te";
   const d = document.getElementById("propData");
   const g = (state && state.oggi) || ymdDash(today);
   d.min = ymdDash(addDays(parseD(g), -60)); d.max = ymdDash(addDays(parseD(g), 365));
@@ -786,7 +796,7 @@ function renderProposte(){
   document.getElementById("propList").innerHTML = mie.length ? `<p class="note" style="margin-top:12px"><strong>Proposte</strong></p>` + mie.map(q => `
     <div class="prop">${personDot(q.chi)}<b>${esc(q.chi)}</b><span class="d">${propLabel(q)}</span><span class="st ${esc(q.stato)}">${STATI[q.stato] || esc(q.stato)}</span>
       <span class="why">“${esc(q.nota)}”${q.stato === "attesa" && q.chi === me && online !== false ? ` <button class="btn quiet" data-propann="${esc(q.id)}">Ritira</button>` : ""}</span>
-      ${q.stato === "attesa" && online !== false ? `<div class="card-actions" style="margin-top:2px"><button class="btn primary" data-dec="approva" data-id="${esc(q.id)}">Approva</button><button class="btn" data-dec="rifiuta" data-id="${esc(q.id)}">Non approvare</button><span class="note">(solo amministratore)</span></div>` : ""}</div>`).join("") : "";
+      ${q.stato === "attesa" && online !== false ? `<div class="card-actions" style="margin-top:2px"><button class="btn primary" data-dec="approva" data-id="${esc(q.id)}">Approva</button><button class="btn" data-dec="rifiuta" data-id="${esc(q.id)}">Non approvare</button>${isAdm() ? "" : `<span class="note">(solo amministratore)</span>`}</div>` : ""}</div>`).join("") : "";
   const cb = document.getElementById("calBadge"); cb.hidden = !att.length; cb.textContent = att.length;
   const ban = document.getElementById("propBanner");
   ban.hidden = !att.length;
@@ -839,7 +849,7 @@ async function codiceAdmin(){
 }
 async function decidi(id, dec, code){
   const r = await api("POST", `/api/proposte/${encodeURIComponent(id)}/${dec}`, {by: me, admin: code});
-  if(r.status === 403) adminMem = null;
+  if(r.status === 403) dimenticaAdmin();
   await refresh();
   return r;
 }
@@ -915,6 +925,14 @@ function setProfilo(v){
 document.getElementById("whoami").addEventListener("change", async e => {
   const v = e.target.value;
   if(!v) return;
+  if(v === ADMIN){
+    const code = await ask("Profilo amministratore", "Non fai turni: gestisci il calendario e approvi. Inserisci il codice delle impostazioni: su questo telefono resterà salvato.", {password: true, ok: "Conferma"});
+    if(code === null){ e.target.value = ""; return; }
+    const r = await api("POST", "/api/admin", {admin: code});
+    if(r.status !== 200){ e.target.value = ""; showToast(r.status === 0 ? "Server non raggiungibile." : ((r.data && r.data.error) || "Codice errato.")); return; }
+    adminMem = code; try{ localStorage.setItem("turnipv_admin", code); }catch(err){}
+    setProfilo(ADMIN); return;
+  }
   const okk = await ask(`Sei ${v}?`, "La scelta vale per questo telefono e non si potrà più cambiare: solo l'amministratore può farlo, dalle impostazioni.", {ok: "Sì, sono io"});
   if(!okk){ e.target.value = ""; return; }
   setProfilo(v);
@@ -1194,15 +1212,21 @@ document.getElementById("btnInvitoCopia").addEventListener("click", async () => 
 document.getElementById("btnProf").addEventListener("click", async () => {
   const okk = await ask("Cambiare profilo?", `Questo telefono ora è di ${me || "nessuno"}. Dopo potrai scegliere di nuovo chi sei, in alto.`, {ok: "Cambia"});
   if(!okk) return;
-  setProfilo(""); closeSetup(); showToast("Scegli chi sei, in alto.");
+  dimenticaAdmin(); setProfilo(""); closeSetup(); showToast("Scegli chi sei, in alto.");
 });
 function closeSetup(){ document.getElementById("setup").hidden = true; adminCode = null; }
 document.getElementById("btnSettings").addEventListener("click", async () => {
   if(!cfgOk()){ openSetup(true); return; }
+  if(isAdm() && adminMem){
+    const r = await api("POST", "/api/admin", {admin: adminMem});
+    if(r.status === 200){ adminCode = adminMem; openSetup(false); return; }
+    if(r.status === 403) dimenticaAdmin();
+    else { showToast(r.status === 0 ? "Server non raggiungibile." : ((r.data && r.data.error) || "Non riuscito.")); return; }
+  }
   const code = await ask("Impostazioni", "Inserisci il codice delle impostazioni.", {password: true, ok: "Entra"});
   if(code === null) return;
   const r = await api("POST", "/api/admin", {admin: code});
-  if(r.status === 200){ adminCode = adminMem = code; openSetup(false); }
+  if(r.status === 200){ adminCode = adminMem = code; if(isAdm()) try{ localStorage.setItem("turnipv_admin", code); }catch(e){} openSetup(false); }
   else showToast(r.status === 0 ? "Server non raggiungibile." : ((r.data && r.data.error) || "Codice errato."));
 });
 document.getElementById("btnCloseSetup").addEventListener("click", closeSetup);
