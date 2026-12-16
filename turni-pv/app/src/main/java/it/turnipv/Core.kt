@@ -22,7 +22,9 @@ class Prefs(ctx: Context) {
 
     var server: String
         // Il server (Cloudflare) e solo in HTTPS: un vecchio indirizzo http:// viene portato a https://.
-        get() = (sp.getString("server", "") ?: "").replaceFirst(Regex("^http://"), "https://")
+        // Se non e mai stato impostato, vale quello inserito nell'app alla compilazione.
+        get() = (sp.getString("server", "") ?: "").ifEmpty { normalizeServer(BuildConfig.DEFAULT_SERVER) }
+            .replaceFirst(Regex("^http://"), "https://")
         set(v) = sp.edit().putString("server", normalizeServer(v)).apply()
     var code: String
         get() = sp.getString("code", "") ?: ""

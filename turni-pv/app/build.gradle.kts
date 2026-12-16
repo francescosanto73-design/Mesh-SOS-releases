@@ -23,6 +23,8 @@ android {
         buildConfigField("String", "FCM_API_KEY", envStr("FCM_API_KEY"))
         buildConfigField("String", "FCM_PROJECT_ID", envStr("FCM_PROJECT_ID"))
         buildConfigField("String", "FCM_SENDER_ID", envStr("FCM_SENDER_ID"))
+        // Indirizzo del server gia inserito nell'app: all'installazione basta il codice gruppo.
+        buildConfigField("String", "DEFAULT_SERVER", envStr("TURNI_SERVER"))
     }
 
     signingConfigs {

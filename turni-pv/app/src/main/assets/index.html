@@ -327,12 +327,13 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
     <details class="sez" id="sezConn"><summary>Collegamento al server</summary><div class="in">
     <p class="note" id="setupIntro">Il modo piu semplice: apri il <strong>link di invito</strong> che ti hanno mandato e tocca "Collega l'app".
       Altrimenti scrivi qui l'indirizzo del server e il codice gruppo.</p>
-    <label for="inServer">Indirizzo server</label>
-    <input id="inServer" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="es. turni-pv.nome.workers.dev">
+    <div id="serverBox"><label for="inServer">Indirizzo server</label>
+    <input id="inServer" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="es. turni-pv.nome.workers.dev"></div>
     <label for="inCode">Codice gruppo</label>
     <input id="inCode" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="codice">
     <div class="row">
       <button class="btn primary" id="btnSave">Salva e collega</button>
+      <button class="btn quiet" id="btnShowServer" hidden>Cambia indirizzo server</button>
     </div>
     <div class="msg" id="setupMsg"></div>
     <div id="profBox" hidden>
@@ -1011,6 +1012,15 @@ function openSetup(first, msg){
   document.getElementById("profName").textContent = me || "nessuno";
   document.getElementById("inServer").value = cfg.server || "";
   document.getElementById("inCode").value = cfg.code || "";
+  // Prima installazione: l'indirizzo del server e gia nell'app, basta il codice gruppo.
+  const soloCodice = !!cfg.server && !cfg.code;
+  document.getElementById("serverBox").hidden = soloCodice;
+  document.getElementById("btnShowServer").hidden = !soloCodice;
+  document.getElementById("setupIntro").innerHTML = soloCodice
+    ? "Scrivi il <strong>codice gruppo</strong> che ti hanno comunicato e tocca \"Collega\". Va inserito una volta sola: poi resta salvato."
+    : "Il modo piu semplice: apri il <strong>link di invito</strong> che ti hanno mandato e tocca \"Collega l'app\". Altrimenti scrivi qui l'indirizzo del server e il codice gruppo.";
+  document.getElementById("btnSave").textContent = soloCodice ? "Collega" : "Salva e collega";
+  if(soloCodice) setTimeout(() => document.getElementById("inCode").focus(), 100);
   document.getElementById("verName").textContent = cfg.versionName || "";
   const m = document.getElementById("setupMsg");
   m.textContent = msg || ""; m.className = "msg" + (msg ? " err" : "");
@@ -1230,11 +1240,16 @@ document.getElementById("btnSettings").addEventListener("click", async () => {
   else showToast(r.status === 0 ? "Server non raggiungibile." : ((r.data && r.data.error) || "Codice errato."));
 });
 document.getElementById("btnCloseSetup").addEventListener("click", closeSetup);
+document.getElementById("btnShowServer").addEventListener("click", () => {
+  document.getElementById("serverBox").hidden = false; document.getElementById("btnShowServer").hidden = true;
+});
+document.getElementById("inCode").addEventListener("keydown", e => { if(e.key === "Enter") document.getElementById("btnSave").click(); });
 document.getElementById("btnSave").addEventListener("click", async () => {
   const server = document.getElementById("inServer").value.trim();
   const code = document.getElementById("inCode").value.trim();
   const m = document.getElementById("setupMsg");
-  if(!server || !code){ m.textContent = "Compila entrambi i campi."; m.className = "msg err"; return; }
+  if(!code){ m.textContent = "Scrivi il codice gruppo."; m.className = "msg err"; document.getElementById("inCode").focus(); return; }
+  if(!server){ m.textContent = "Scrivi l'indirizzo del server."; m.className = "msg err"; document.getElementById("serverBox").hidden = false; return; }
   if(!native){ m.textContent = "Disponibile solo nell'app."; m.className = "msg err"; return; }
   native.saveConfig(server, code);
   cfg = JSON.parse(native.getConfig());
