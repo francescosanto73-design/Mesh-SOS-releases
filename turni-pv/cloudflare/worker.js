@@ -560,7 +560,7 @@ a.btn.sec{background:#eae5db;color:#211f1a;border:1px solid #ddd6c8}
 <p>Se l'hai gia installata salta questo passo. Se il telefono lo chiede, consenti l'installazione da questa fonte.</p>
 <a class="btn sec" href="/app/turni-pv.apk">Scarica Turni PV</a></div>
 <div class="step"><span class="n">2</span><b>Collega l'app</b>
-<p>Tocca qui dopo averla installata: indirizzo e codice gruppo si compilano da soli.</p>
+<p>Tocca qui dopo averla installata: l'app si collega da sola e ti chiede chi sei.</p>
 <a class="btn" id="link" href="#">Collega l'app</a></div>
 </div>
 <div class="err" id="ko" hidden>Il link non e completo: chiedi di nuovo il link di invito a chi te l'ha mandato.</div>
