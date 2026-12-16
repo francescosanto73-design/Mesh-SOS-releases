@@ -20,6 +20,17 @@ if [ "$(id -u)" -ne 0 ]; then echo "Lancia lo script con sudo."; exit 1; fi
 if [ -n "$NEW_CODE" ] && ! printf '%s' "$NEW_CODE" | grep -Eq '^[A-Za-z0-9._-]{6,64}$'; then
   echo "Codice gruppo non valido: 6-64 caratteri tra lettere, numeri, punto, trattino e trattino basso."; exit 1
 fi
+# Immagini "Minimal": installa quello che manca (python3, curl, openssl, sha256sum)
+MISSING=""
+for c in python3:python3 curl:curl openssl:openssl sha256sum:coreutils; do
+  command -v "${c%%:*}" >/dev/null || MISSING="$MISSING ${c#*:}"
+done
+if [ -n "$MISSING" ] && command -v apt-get >/dev/null; then
+  echo "==> Installo:$MISSING"
+  DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $MISSING >/dev/null
+elif [ -n "$MISSING" ] && command -v dnf >/dev/null; then
+  echo "==> Installo:$MISSING"; dnf install -y -q $MISSING >/dev/null
+fi
 command -v python3 >/dev/null || { echo "Serve python3: installalo (apt install python3 / dnf install python3)."; exit 1; }
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3,8) else 1)' || { echo "Serve Python 3.8 o successivo."; exit 1; }
 command -v curl >/dev/null || { echo "Serve curl."; exit 1; }
