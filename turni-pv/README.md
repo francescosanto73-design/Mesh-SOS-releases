@@ -64,6 +64,10 @@ turno di prendere quel turno. La richiesta arriva come notifica solo a quella pe
 rifiuta dal riquadro o dal tab Cambi; se accetta il turno passa a lei, il debito scende di uno e tutti ricevono la notifica.
 Crediti e debiti si azzerano ogni 1° gennaio (contano i cambi accettati dall'inizio dell'anno, ora italiana).
 
+**Chat di gruppo.** Scheda "Chat": messaggi a tutti (massimo 1000 caratteri), conservati per sempre nel database D1
+(tabella `chat`). Ogni messaggio arriva come notifica a tutti gli altri (canale Android "Chat"); con la chat aperta i
+messaggi nuovi compaiono ogni pochi secondi, e il numero sulla scheda conta quelli non letti.
+
 **Persone di riserva.** Nelle impostazioni (sezione "Persone di riserva") l'amministratore aggiunge chi non è nella
 sequenza ma all'occorrenza copre un turno: può sceglierla come profilo, prendere turni liberi e accettare cambi, e chi
 gestisce i turni può passarle un turno. Nel riepilogo compare solo negli anni in cui ha turni.

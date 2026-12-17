@@ -141,6 +141,8 @@ class MainActivity : ComponentActivity() {
                 // Quello che si vede nell'app aperta non va notificato di nuovo.
                 val max = CheckWorker.maxEvent(JSONObject(stateJson))
                 if (max > prefs.lastEvent) prefs.lastEvent = max
+                val maxC = CheckWorker.maxChat(JSONObject(stateJson))
+                if (maxC > prefs.lastChat) prefs.lastChat = maxC
             } catch (_: Exception) {}
         }
 

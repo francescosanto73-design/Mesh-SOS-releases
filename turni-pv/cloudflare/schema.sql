@@ -38,3 +38,6 @@ CREATE TABLE IF NOT EXISTS eventi_per(evento_id INTEGER PRIMARY KEY, per TEXT NO
 CREATE TABLE IF NOT EXISTS restituzioni(id TEXT PRIMARY KEY, shift_id TEXT NOT NULL, shift_label TEXT NOT NULL, mese TEXT NOT NULL,
   da TEXT NOT NULL, a TEXT NOT NULL, stato TEXT NOT NULL, creato_il INTEGER NOT NULL, deciso_il INTEGER);
 CREATE INDEX IF NOT EXISTS restituzioni_stato ON restituzioni(stato, creato_il);
+-- Chat di gruppo (messaggi conservati per sempre).
+CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, autore TEXT NOT NULL, testo TEXT NOT NULL);
+INSERT OR IGNORE INTO meta(k, v) SELECT 'chat_push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM chat;

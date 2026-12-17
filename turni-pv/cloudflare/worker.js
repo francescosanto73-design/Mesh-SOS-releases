@@ -169,7 +169,7 @@ async function getState(db, url) {
   if (fino > massimo) fino = massimo;
   const inizio = segs.length ? segs[0].dal : "9999-12-31";
 
-  const [rev, storici, overrides, reqs, extra, periodi, eventi, saldi, proposte, rest] = await db.batch([
+  const [rev, storici, overrides, reqs, extra, periodi, eventi, saldi, proposte, rest, chat] = await db.batch([
     db.prepare("SELECT v FROM meta WHERE k = 'rev'"),
     db.prepare("SELECT * FROM turni WHERE d1 < ? ORDER BY d1").bind(inizio),
     db.prepare("SELECT * FROM overrides"),
@@ -184,6 +184,7 @@ async function getState(db, url) {
       GROUP BY from_name, accepted_by`).bind(inizioAnno()),
     db.prepare("SELECT * FROM proposte WHERE stato = 'attesa' OR creato_il > ? ORDER BY d1 DESC LIMIT 60").bind(Date.now() - 90 * 86400000),
     db.prepare("SELECT * FROM restituzioni WHERE stato = 'attesa' OR creato_il > ? ORDER BY creato_il DESC LIMIT 60").bind(Date.now() - 30 * 86400000),
+    db.prepare(`SELECT * FROM chat ORDER BY id DESC LIMIT ${CHAT_PAGINA}`),
   ]);
   const jolly = new Set((segs.riserve || []).filter((n) => !personeDa(segs, giorno).includes(n)));
   const turni = storici.results.map((r) => ({ id: r.d1, mese: r.mese, tipo: r.tipo, d1: r.d1, d2: r.d2, tit: r.tit, cam: r.cam,
@@ -216,6 +217,7 @@ async function getState(db, url) {
     // Le persone di riserva (jolly) non maturano crediti e chi sostituiscono non ha debiti verso di loro:
     // il turno passa semplicemente a loro (nel riepilogo conta per chi lo fa davvero).
     saldi: calcolaSaldi(saldi.results.filter((r) => !jolly.has(r.from_name) && !jolly.has(r.accepted_by))),
+    chat: chat.results.reverse().map(msgRow),
     server_time: Date.now(),
   };
 }
@@ -356,6 +358,34 @@ async function cambioGestore(db, id, body) {
   );
   await db.batch(stmts);
   return { ok: true, prima, nuovo };
+}
+
+// ------------------------------------------------------------------ chat di gruppo
+
+const CHAT_PAGINA = 100, MAX_MSG = 1000;
+const msgRow = (m) => ({ id: m.id, ts: m.ts, autore: m.autore, testo: m.testo });
+
+/** Messaggi: ?dopo=<id> quelli nuovi, ?prima=<id> i 100 precedenti (per scorrere indietro). */
+async function leggiChat(db, url) {
+  const dopo = Number(url.searchParams.get("dopo")), prima = Number(url.searchParams.get("prima"));
+  if (Number.isInteger(dopo) && dopo >= 0 && url.searchParams.has("dopo")) {
+    const { results } = await db.prepare(`SELECT * FROM chat WHERE id > ? ORDER BY id LIMIT ${CHAT_PAGINA * 2}`).bind(dopo).all();
+    return { messaggi: results.map(msgRow) };
+  }
+  const lim = Number.isInteger(prima) && prima > 0 ? prima : Number.MAX_SAFE_INTEGER;
+  const { results } = await db.prepare(`SELECT * FROM chat WHERE id < ? ORDER BY id DESC LIMIT ${CHAT_PAGINA}`).bind(lim).all();
+  return { messaggi: results.reverse().map(msgRow), altri: results.length === CHAT_PAGINA };
+}
+
+async function scriviChat(db, body) {
+  const who = String(body.by ?? "");
+  const testo = String(body.testo ?? "").replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const segs = await segmenti(db);
+  if (who !== ADMIN && !isPerson(segs, who)) throw new ApiError(400, "Scegli prima chi sei");
+  if (!testo) throw new ApiError(400, "Scrivi un messaggio");
+  if (testo.length > MAX_MSG) throw new ApiError(400, `Messaggio troppo lungo (massimo ${MAX_MSG} caratteri)`);
+  const r = await db.prepare("INSERT INTO chat(ts, autore, testo) VALUES(?, ?, ?)").bind(Date.now(), who, testo).run();
+  return { ok: true, id: r.meta.last_row_id };
 }
 
 // ------------------------------------------------------------------ restituzione dei turni
@@ -769,6 +799,10 @@ async function route(req, env) {
           if (!(await authorized(req, env))) return json(401, { error: "Codice gruppo errato" });
           return json(200, await getState(env.DB, url));
         }
+        if (path === "/api/chat") {
+          if (!(await authorized(req, env))) return json(401, { error: "Codice gruppo errato" });
+          return json(200, await leggiChat(env.DB, url));
+        }
         if (path.startsWith("/app/")) return await serveUpdate(path.slice(5), url);
         if (path === "/invito") {
           return new Response(INVITO, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
@@ -781,6 +815,7 @@ async function route(req, env) {
         if (!(await authorized(req, env))) return json(401, { error: "Codice gruppo errato" });
         const body = await readBody(req);
         if (path === "/api/requests") return json(200, await createRequest(env.DB, body));
+        if (path === "/api/chat") return json(200, await scriviChat(env.DB, body));
         if (path === "/api/admin") { await checkAdmin(env, body); return json(200, { ok: true }); }
         if (path === "/api/rotazione") { await checkAdmin(env, body); return json(200, await setRotazione(env.DB, body)); }
         if (path === "/api/restituzioni") return json(200, await chiediRestituzione(env.DB, body));
