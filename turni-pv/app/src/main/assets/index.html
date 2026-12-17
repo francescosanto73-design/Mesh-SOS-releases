@@ -799,6 +799,19 @@ function saldiTurno(r, who, isPast, canAct){
     <button class="btn" data-rest="rifiuta" data-id="${esc(rq.id)}">Rifiuta</button></div></div>`;
   return (righe.length ? `<div class="tsaldi">${righe.join("")}</div>` : "") + box;
 }
+/** Avviso (non bloccante): quanto sono vicini il turno precedente e il successivo di chi deve restituire. */
+function vicinanzaTurni(chi, t){
+  const suoi = rows.filter(r => r.id !== t.id && assignedPerson(r) === chi).sort((x, y) => x.dd1 - y.dd1);
+  const prec = suoi.filter(r => r.dd1 < t.dd1).pop(), succ = suoi.find(r => r.dd1 > t.dd1);
+  const riga = (r, dopo) => {
+    if(!r) return `${dopo ? "turno successivo" : "turno precedente"}: nessuno`;
+    const giorni = Math.round(Math.abs(r.dd1 - t.dd1) / 86400000), sett = Math.floor(giorni / 7);
+    const dist = giorni < 7 ? (giorni === 1 ? "1 giorno" : giorni + " giorni") : (sett === 1 ? "1 settimana" : sett + " settimane");
+    const txt = `${dopo ? "turno successivo" : "turno precedente"}: ${wd(r.dd1)} ${fmtShort(r.dd1)} – ${wd(r.dd2)} ${fmtShort(r.dd2)}, <b>${dist} ${dopo ? "dopo" : "prima"}</b>`;
+    return giorni < 14 ? `<span style="color:var(--warn); font-weight:600">${txt} ⚠ ravvicinato</span>` : txt;
+  };
+  return `<br><br>Per ${esc(chi)}:<br>• ${riga(prec, false)}<br>• ${riga(succ, true)}`;
+}
 function bindRest(root){
   root.querySelectorAll("[data-rest]").forEach(b => b.addEventListener("click", onRestituzione));
 }
@@ -808,7 +821,9 @@ async function onRestituzione(e){
   if(az === "chiedi"){
     const t = rowsById[id], a = b.dataset.a;
     const quando = t ? `${wd(t.dd1)} ${fmtShort(t.dd1)} – ${wd(t.dd2)} ${fmtShort(t.dd2)}` : id;
-    if(!await ask(`Chiedere a ${a} la restituzione?`, `Solo ${a} riceverà la notifica, e potrà accettare o rifiutare. Se accetta, prende il tuo turno ${quando} e il suo debito con te scende di uno.`, {ok: "Richiedi"})) return;
+    if(!await ask(`Chiedere a ${a} la restituzione?`, `Turno richiesto: <b>${esc(quando)}</b>.` + (t ? vicinanzaTurni(a, t) : "") +
+      `<br><br>Solo ${esc(a)} riceverà la notifica, e potrà accettare o rifiutare. Se accetta, prende il tuo turno e il suo debito con te scende di uno.`,
+      {ok: "Richiedi", html: true})) return;
     b.disabled = true;
     r = await api("POST", "/api/restituzioni", {by: me, a, shift_id: id});
   } else {
@@ -1151,7 +1166,8 @@ function ask(title, text, opts){
   const cnt = document.getElementById("dlgCount"), pass = document.getElementById("dlgPass");
   pass.hidden = !opts.password; pass.value = "";
   document.getElementById("dlgTitle").textContent = title;
-  document.getElementById("dlgText").textContent = text;
+  if(opts.html) document.getElementById("dlgText").innerHTML = text; // testo gia "escapato" da chi chiama
+  else document.getElementById("dlgText").textContent = text;
   document.getElementById("dlgOk").textContent = opts.ok || "Conferma";
   document.getElementById("dlgNo").textContent = opts.no || "Annulla";
   const sel = document.getElementById("dlgSel");
