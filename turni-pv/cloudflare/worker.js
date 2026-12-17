@@ -77,6 +77,8 @@ function newId() {
 }
 
 const oggi = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+/** Crediti e debiti si azzerano ogni 1° gennaio: contano i cambi accettati da mezzanotte (ora italiana) del 1° gennaio. */
+const inizioAnno = () => Date.UTC(Number(oggi().slice(0, 4)), 0, 1) - 3600000; // a gennaio l'Italia e a UTC+1
 
 function labelFor(d1, d2) {
   const f = (s) => { const [, m, d] = s.split("-").map(Number); return `${d} ${MESI[m - 1]}`; };
@@ -178,7 +180,8 @@ async function getState(db, url) {
       WHERE e.d1 <= ? ORDER BY e.d1`).bind(fino),
     db.prepare("SELECT * FROM periodi ORDER BY dal"),
     db.prepare("SELECT e.*, p.per FROM eventi e LEFT JOIN eventi_per p ON p.evento_id = e.id ORDER BY e.id DESC LIMIT 60"),
-    db.prepare("SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' GROUP BY from_name, accepted_by"),
+    db.prepare(`SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' AND accepted_at >= ?
+      GROUP BY from_name, accepted_by`).bind(inizioAnno()),
     db.prepare("SELECT * FROM proposte WHERE stato = 'attesa' OR creato_il > ? ORDER BY d1 DESC LIMIT 60").bind(Date.now() - 90 * 86400000),
     db.prepare("SELECT * FROM restituzioni WHERE stato = 'attesa' OR creato_il > ? ORDER BY creato_il DESC LIMIT 60").bind(Date.now() - 30 * 86400000),
   ]);
@@ -361,8 +364,8 @@ async function cambioGestore(db, id, body) {
 async function debito(db, segs, deve, a) {
   const jolly = new Set((segs.riserve || []).filter((n) => !personeDa(segs, oggi()).includes(n)));
   if (jolly.has(deve) || jolly.has(a)) return 0;
-  const { results } = await db.prepare(`SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted'
-    AND ((from_name = ?1 AND accepted_by = ?2) OR (from_name = ?2 AND accepted_by = ?1)) GROUP BY from_name, accepted_by`).bind(deve, a).all();
+  const { results } = await db.prepare(`SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' AND accepted_at >= ?3
+    AND ((from_name = ?1 AND accepted_by = ?2) OR (from_name = ?2 AND accepted_by = ?1)) GROUP BY from_name, accepted_by`).bind(deve, a, inizioAnno()).all();
   return results.reduce((s, r) => s + (r.from_name === deve ? r.n : -r.n), 0);
 }
 const titolareDi = async (db, t, id) => {
@@ -421,6 +424,10 @@ async function decidiRestituzione(db, rid, azione, body) {
   if ((await titolareDi(db, t, q.shift_id)) !== q.da) {
     await db.batch([chiudi("scaduta"), db.prepare(BUMP)]);
     throw new ApiError(409, `Il turno non e piu di ${q.da}`);
+  }
+  if ((await debito(db, segs, q.a, q.da)) <= 0) {
+    await db.batch([chiudi("scaduta"), db.prepare(BUMP)]);
+    throw new ApiError(409, `Non devi piu turni a ${q.da} (i saldi si azzerano ogni 1° gennaio)`);
   }
   const cid = newId();
   const [upd] = await db.batch([
