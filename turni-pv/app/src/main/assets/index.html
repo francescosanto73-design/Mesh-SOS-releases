@@ -109,6 +109,7 @@ main{padding-bottom:48px;}
 .date-block{font-family:var(--mono); font-weight:700; font-size:1rem; min-width:64px; line-height:1.2;}
 .date-block .mo{display:block; font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; margin-top:1px;}
 .date-block .wd{display:block; font-size:.64rem; font-weight:600; color:var(--fg-muted); text-transform:uppercase;}
+.date-block .ore{margin-top:2px; letter-spacing:.02em;}
 .card-mid{flex:1; min-width:0;}
 .card-name{font-weight:700; font-size:.98rem; display:flex; align-items:center; gap:7px;}
 .card-sub{font-size:.76rem; color:var(--fg-muted); margin-top:4px; display:flex; gap:6px; flex-wrap:wrap;}
@@ -296,7 +297,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <details class="sez" id="sezProp"><summary><span id="propTitolo">Aggiungi un turno fatto da te</span><span class="badge-in" id="propCount"></span></summary><div class="in"><div id="propForm">
         <p class="note">Ti fermi un giorno in piu o fai una notte infrasettimanale non prevista? Indica la notte: il turno entra nel
           calendario, a tuo nome, solo dopo l'ok dell'amministratore. Tutti ricevono una notifica.</p>
-        <label class="flab" for="propData">Turno del (va dalle 12:00 di questo giorno alle 20:00 del giorno dopo)</label>
+        <label class="flab" for="propData">Turno che inizia alle 20:00 del (e finisce alle 20:00 del giorno dopo)</label>
         <input class="fld" id="propData" type="date">
         <label class="flab" for="propNota">Motivazione (massimo 300 caratteri)</label>
         <textarea class="fld" id="propNota" maxlength="300" rows="3" placeholder="es. mi fermo un giorno in piu"></textarea>
@@ -317,10 +318,13 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       </div>
       <div class="sum-card">
         <h2 class="sec">Legenda</h2>
-        <p class="note" style="margin:0 0 10px">Ogni turno va dalle <strong>12:00</strong> del primo giorno alle <strong>20:00</strong> dell'ultimo
-          (es. 24-25: dalle 12:00 del 24 alle 20:00 del 25).</p>
+        <p class="note" style="margin:0 0 10px">Orari (sotto le date di ogni turno):<br>
+          • <strong>weekend</strong>: dalle 12:00 del sabato alle 20:00 della domenica (12→20);<br>
+          • <strong>festivi e infrasettimanali</strong>: dalle 20:00 del giorno prima alle 20:00 del giorno festivo o di ferie (20→20),
+          es. 24-25 dic: dalle 20:00 del 24 alle 20:00 del 25;<br>
+          • se il festivo cade di <strong>venerdì</strong>, il weekend inizia alle 20:00 del venerdì.</p>
         <div class="legenda">
-          <span class="tag festivo">dalle 12:00 di Natale</span><span>weekend che inizia nel festivo del venerdì</span>
+          <span class="tag festivo">dalle 20:00 di Natale</span><span>weekend che inizia la sera del festivo del venerdì</span>
           <span class="tag oggi">in corso</span><span>il turno di oggi</span>
           <span class="tag festivo">Natale</span><span>giorno festivo (col suo nome)</span>
           <span class="tag cambio">cambio</span><span>lo fa un altro al posto di chi era in sequenza</span>
@@ -421,20 +425,21 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <div class="per" id="bilPairs"></div>
     </div></details></div>
     <div id="perBox" hidden><details class="sez"><summary>Turni infrasettimanali</summary><div class="in">
-      <p class="note">Aggiungi turni notturni in giorni feriali: ogni turno va dalle 12:00 di un giorno alle 20:00 del giorno dopo.
-        Scegli il primo e l'ultimo giorno: si crea un turno per ogni notte in mezzo (oppure solo per un giorno della settimana).
-        Esempio: dal mattino del 6 alla sera del 7 = un turno. Puoi assegnarli a rotazione
+      <p class="note">Aggiungi turni in giorni feriali, per i giorni di ferie della badante: per ogni giorno di ferie il turno va dalle
+        <strong>20:00 del giorno prima</strong> alle <strong>20:00 di quel giorno</strong>. Scegli il primo e l'ultimo giorno di ferie
+        (oppure solo un giorno della settimana). Esempio: ferie il 7 = un turno, dalle 20:00 del 6 alle 20:00 del 7. Puoi assegnarli a rotazione
         oppure lasciarli <strong>liberi</strong>: ognuno potra prenderne uno o piu dal calendario. Tutti ricevono una notifica.</p>
       <div class="two">
-        <div><label for="perDal">Dal mattino del</label><input id="perDal" type="date"></div>
-        <div><label for="perAl">Alla sera del</label><input id="perAl" type="date"></div>
+        <div><label for="perDal">Primo giorno di ferie</label><input id="perDal" type="date"></div>
+        <div><label for="perAl">Ultimo giorno di ferie</label><input id="perAl" type="date"></div>
       </div>
-      <label for="perGiorno">Quali notti</label>
+      <label for="perGiorno">Quali giorni</label>
       <select id="perGiorno">
-        <option value="0" selected>Tutte le notti del periodo</option>
-        <option value="1">Solo lunedi-martedi</option><option value="2">Solo martedi-mercoledi</option>
-        <option value="3">Solo mercoledi-giovedi</option><option value="4">Solo giovedi-venerdi</option>
-        <option value="5">Solo venerdi-sabato</option><option value="7">Solo domenica-lunedi</option>
+        <option value="0" selected>Tutti i giorni del periodo</option>
+        <!-- value = giorno in cui inizia il turno (alle 20:00), cioe il giorno prima di quello di ferie -->
+        <option value="7">Solo il lunedì</option><option value="1">Solo il martedì</option>
+        <option value="2">Solo il mercoledì</option><option value="3">Solo il giovedì</option>
+        <option value="4">Solo il venerdì</option>
       </select>
       <label for="perModo">Chi li copre</label>
       <select id="perModo">
@@ -531,6 +536,8 @@ function colorOf(name){
 }
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function parseD(s){ const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
+/** Orario: weekend dalle 12:00 del sabato; festivi, infrasettimanali e weekend anticipato dalle 20:00. Fine sempre alle 20:00. */
+function oreTurno(r){ return (r.tipo === "s/d" && !r.anticipo ? "12" : "20") + "→20"; }
 function monthsOf(r){ const a = r.dd1.getMonth(), b = r.dd2.getMonth(); return a === b ? MONTHS_SHORT[a] : MONTHS_SHORT[a]+"-"+MONTHS_SHORT[b]; }
 function wd(d){ return WD[(d.getDay()+6)%7]; }
 function fmtShort(d){ return d.getDate()+" "+MONTHS_SHORT[d.getMonth()]; }
@@ -688,7 +695,7 @@ function buildChips(){
 function tagsFor(r, full){
   const cam = effectiveCam(r);
   const t = [];
-  if(r.anticipo) t.push(`<span class="tag festivo">dalle 12:00 di ${esc(r.anticipo)}</span>`);
+  if(r.anticipo) t.push(`<span class="tag festivo">dalle 20:00 di ${esc(r.anticipo)}</span>`);
   if(r.fest) t.push(`<span class="tag festivo">${esc(full ? r.fest : r.fest.split(";")[0].trim())}</span>`);
   // Nella lista la motivazione (fino a 300 caratteri) va sotto, per intero; nel riquadro in alto solo l'inizio.
   const breve = r.motivo && r.motivo.length > 28 ? r.motivo.slice(0, 27) + "…" : r.motivo;
@@ -760,7 +767,7 @@ function renderList(){
     const saldiHtml = saldiTurno(r, who, isPast, canAct);
     html += `
       <div class="card ${isToday?"is-today":""} ${isPast?"is-past":""} ${free?"is-libero":""}" data-i="${r.i}">
-        <div class="date-block mono">${r.dd1.getDate()}-${r.dd2.getDate()}<span class="mo">${monthsOf(r)}</span><span class="wd">${wd(r.dd1)}-${wd(r.dd2)}</span></div>
+        <div class="date-block mono">${r.dd1.getDate()}-${r.dd2.getDate()}<span class="mo">${monthsOf(r)}</span><span class="wd">${wd(r.dd1)}-${wd(r.dd2)}</span><span class="wd ore">${oreTurno(r)}</span></div>
         <div class="card-mid">
           <div class="card-name">${free ? "" : personDot(who)}${esc(whoLabel(r))}</div>
           ${sub.length ? `<div class="card-sub">${sub.join("")}</div>` : ""}
@@ -1449,7 +1456,9 @@ function openPerEditor(){
   box.hidden = !(cfgOk() && state && adminCode);
   if(box.hidden) return;
   const oggi = state.oggi || ymdDash(today);
-  ["perDal","perAl"].forEach(id => { const el = document.getElementById(id); el.min = oggi; if(!el.value || el.value < oggi) el.value = ""; });
+  // Il primo turno inizia alle 20:00 del giorno prima delle ferie: le ferie possono iniziare da domani.
+  const domani = ymdDash(addDays(parseD(oggi), 1));
+  ["perDal","perAl"].forEach(id => { const el = document.getElementById(id); el.min = domani; if(!el.value || el.value < domani) el.value = ""; });
   perDraft = (state.persone || []).filter(n => !riserve().includes(n));
   perMsg("");
   renderPerChi(); renderPerPreview(); renderPerList();
@@ -1466,20 +1475,21 @@ function renderPerChi(){
 function perDates(){
   const dal = document.getElementById("perDal").value, al = document.getElementById("perAl").value;
   const g = +document.getElementById("perGiorno").value;
-  if(!dal || !al || al <= dal) return null; // al = giorno in cui finisce l'ultimo turno (20:00): l'ultimo turno inizia il giorno prima
+  // dal/al = primo e ultimo giorno di ferie; ogni turno inizia alle 20:00 del giorno prima (d = giorno d'inizio).
+  if(!dal || !al || al < dal) return null;
   const out = [];
   const coperte = new Set();
   rows.filter(r => r.id === r.d1 || r.anticipo || r.tipo === "infrasettimanale").forEach(r => { for(let d = r.dd1; d < r.dd2; d = addDays(d, 1)) coperte.add(ymdDash(d)); });
-  for(let d = parseD(dal); ymdDash(d) < al && out.length < 130; d = addDays(d, 1))
+  for(let d = addDays(parseD(dal), -1); ymdDash(d) < al && out.length < 130; d = addDays(d, 1))
     if((g === 0 || ((d.getDay() + 6) % 7) + 1 === g) && !coperte.has(ymdDash(d))) out.push(d);
   return out;
 }
 function renderPerPreview(){
   const p = document.getElementById("perPreview"), ds = perDates();
   const g = +document.getElementById("perGiorno").value, rot = document.getElementById("perModo").value === "rotazione";
-  if(!ds){ p.textContent = "Scegli il giorno di inizio e quello di fine."; return; }
+  if(!ds){ p.textContent = "Scegli il primo e l'ultimo giorno di ferie."; return; }
   if(!ds.length){ p.textContent = "Nel periodo scelto non c'e nessuna notte libera (sono gia coperte da altri turni)."; return; }
-  const elenco = ds.slice(0, 12).map(d => `${wd(d)} ${d.getDate()}-${wd(addDays(d, 1))} ${fmtShort(addDays(d, 1))}`).join(", ") + (ds.length > 12 ? ", …" : "");
+  const elenco = ds.slice(0, 12).map(d => `${wd(addDays(d, 1))} ${fmtShort(addDays(d, 1))} (dalle 20:00 di ${wd(d).toLowerCase()} ${d.getDate()})`).join(", ") + (ds.length > 12 ? ", …" : "");
   p.innerHTML = `<strong>${ds.length}</strong> turn${ds.length === 1 ? "o" : "i"}: ${esc(elenco)}. ` +
     (rot ? (perDraft.length ? `A rotazione: ${perDraft.map(esc).join(", ")}.` : "Scegli almeno una persona.") : "Saranno liberi: chi vuole se li prende.") +
     ` Le notti gia coperte da un altro turno (weekend, festivo) sono saltate.`;
@@ -1490,7 +1500,7 @@ document.getElementById("btnPerAdd").addEventListener("click", async () => {
   if(!me) return perMsg("Scegli prima chi sei (\"Tu sei\", in alto).", "err");
   const dal = document.getElementById("perDal").value, al = document.getElementById("perAl").value;
   const ds = perDates();
-  if(!ds) return perMsg("Scegli il giorno di inizio e quello di fine (la fine dopo l'inizio).", "err");
+  if(!ds) return perMsg("Scegli il primo e l'ultimo giorno di ferie (l'ultimo non prima del primo).", "err");
   if(!ds.length) return perMsg("Nel periodo non c'e nessuna notte libera.", "err");
   if(ds.length > 120) return perMsg("Troppi turni in una volta (massimo 120): accorcia il periodo.", "err");
   const motivo = document.getElementById("perNota").value.trim();
@@ -1500,8 +1510,8 @@ document.getElementById("btnPerAdd").addEventListener("click", async () => {
   const okk = await ask("Aggiungere il periodo?", document.getElementById("perPreview").textContent + " Tutti riceveranno una notifica.", {ok: "Aggiungi"});
   if(!okk) return;
   perMsg("Salvataggio…");
-  // Al server va il giorno d'inizio dell'ultimo turno (il giorno prima della fine).
-  const r = await api("POST", "/api/periodi", {dal, al: ymdDash(addDays(parseD(al), -1)), giorno: +document.getElementById("perGiorno").value, assegnazione: modo,
+  // Al server vanno i giorni d'inizio del primo e dell'ultimo turno (il giorno prima di ogni giorno di ferie).
+  const r = await api("POST", "/api/periodi", {dal: ymdDash(addDays(parseD(dal), -1)), al: ymdDash(addDays(parseD(al), -1)), giorno: +document.getElementById("perGiorno").value, assegnazione: modo,
     ordine: modo === "rotazione" ? perDraft : [], nota: document.getElementById("perNota").value.trim(), by: me, admin: adminCode});
   if(r.status === 200){
     await refresh(); openPerEditor();
@@ -1517,7 +1527,7 @@ function renderPerList(){
   list.innerHTML = per.length ? `<h2 class="sec" style="margin-top:16px;">Periodi inseriti</h2>` + per.map(p => {
     const turni = rows.filter(r => r.periodo === p.id);
     return `<div class="per">
-      <div class="per-head"><b>dal mattino del ${fmtShort(parseD(p.dal))} alla sera del ${fmtShort(addDays(parseD(p.al), 1))} ${addDays(parseD(p.al), 1).getFullYear()}</b>
+      <div class="per-head"><b>ferie dal ${fmtShort(addDays(parseD(p.dal), 1))} al ${fmtShort(addDays(parseD(p.al), 1))} ${addDays(parseD(p.al), 1).getFullYear()}</b>
         <button class="btn quiet" data-perdel="${esc(p.id)}">Elimina</button></div>
       <div class="note">${p.giorno ? "solo " + GIORNI_LUNGHI[p.giorno] + "-" + GIORNI_LUNGHI[p.giorno % 7 + 1] : "ogni notte"}${p.nota ? " · " + esc(p.nota) : ""}</div>
       ${turni.map(r => {
