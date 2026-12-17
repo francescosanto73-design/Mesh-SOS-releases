@@ -389,11 +389,12 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
     </div></details></div>
     <div id="perBox" hidden><details class="sez"><summary>Turni infrasettimanali</summary><div class="in">
       <p class="note">Aggiungi turni notturni in giorni feriali: ogni turno va dalla sera di un giorno al mattino dopo.
-        Scegli la prima e l'ultima notte: si crea un turno per ogni notte (oppure solo per un giorno della settimana). Puoi assegnarli a rotazione
+        Scegli da quale sera a quale mattina: si crea un turno per ogni notte in mezzo (oppure solo per un giorno della settimana).
+        Esempio: dalla sera del 6 alla mattina del 7 = una notte. Puoi assegnarli a rotazione
         oppure lasciarli <strong>liberi</strong>: ognuno potra prenderne uno o piu dal calendario. Tutti ricevono una notifica.</p>
       <div class="two">
-        <div><label for="perDal">Prima notte</label><input id="perDal" type="date"></div>
-        <div><label for="perAl">Ultima notte</label><input id="perAl" type="date"></div>
+        <div><label for="perDal">Dalla sera del</label><input id="perDal" type="date"></div>
+        <div><label for="perAl">Alla mattina del</label><input id="perAl" type="date"></div>
       </div>
       <label for="perGiorno">Quali notti</label>
       <select id="perGiorno">
@@ -1266,18 +1267,18 @@ function renderPerChi(){
 function perDates(){
   const dal = document.getElementById("perDal").value, al = document.getElementById("perAl").value;
   const g = +document.getElementById("perGiorno").value;
-  if(!dal || !al || al < dal) return null;
+  if(!dal || !al || al <= dal) return null; // al = mattina di fine: l'ultima notte inizia la sera prima
   const out = [];
   const coperte = new Set();
   rows.filter(r => r.id === r.d1 || r.anticipo || r.tipo === "infrasettimanale").forEach(r => { for(let d = r.dd1; d < r.dd2; d = addDays(d, 1)) coperte.add(ymdDash(d)); });
-  for(let d = parseD(dal); ymdDash(d) <= al && out.length < 130; d = addDays(d, 1))
+  for(let d = parseD(dal); ymdDash(d) < al && out.length < 130; d = addDays(d, 1))
     if((g === 0 || ((d.getDay() + 6) % 7) + 1 === g) && !coperte.has(ymdDash(d))) out.push(d);
   return out;
 }
 function renderPerPreview(){
   const p = document.getElementById("perPreview"), ds = perDates();
   const g = +document.getElementById("perGiorno").value, rot = document.getElementById("perModo").value === "rotazione";
-  if(!ds){ p.textContent = "Scegli le date di inizio e fine."; return; }
+  if(!ds){ p.textContent = "Scegli la sera di inizio e la mattina di fine."; return; }
   if(!ds.length){ p.textContent = "Nel periodo scelto non c'e nessuna notte libera (sono gia coperte da altri turni)."; return; }
   const elenco = ds.slice(0, 12).map(d => `${wd(d)} ${d.getDate()}-${wd(addDays(d, 1))} ${fmtShort(addDays(d, 1))}`).join(", ") + (ds.length > 12 ? ", …" : "");
   p.innerHTML = `<strong>${ds.length}</strong> turn${ds.length === 1 ? "o" : "i"}: ${esc(elenco)}. ` +
@@ -1290,7 +1291,7 @@ document.getElementById("btnPerAdd").addEventListener("click", async () => {
   if(!me) return perMsg("Scegli prima chi sei (\"Tu sei\", in alto).", "err");
   const dal = document.getElementById("perDal").value, al = document.getElementById("perAl").value;
   const ds = perDates();
-  if(!ds) return perMsg("Scegli le date di inizio e fine (la fine dopo l'inizio).", "err");
+  if(!ds) return perMsg("Scegli la sera di inizio e la mattina di fine (la mattina dopo la sera).", "err");
   if(!ds.length) return perMsg("Nel periodo non c'e nessuna notte libera.", "err");
   if(ds.length > 120) return perMsg("Troppi turni in una volta (massimo 120): accorcia il periodo.", "err");
   const motivo = document.getElementById("perNota").value.trim();
@@ -1300,12 +1301,13 @@ document.getElementById("btnPerAdd").addEventListener("click", async () => {
   const okk = await ask("Aggiungere il periodo?", document.getElementById("perPreview").textContent + " Tutti riceveranno una notifica.", {ok: "Aggiungi"});
   if(!okk) return;
   perMsg("Salvataggio…");
-  const r = await api("POST", "/api/periodi", {dal, al, giorno: +document.getElementById("perGiorno").value, assegnazione: modo,
+  // Al server va l'ultima notte (la sera prima della mattina di fine).
+  const r = await api("POST", "/api/periodi", {dal, al: ymdDash(addDays(parseD(al), -1)), giorno: +document.getElementById("perGiorno").value, assegnazione: modo,
     ordine: modo === "rotazione" ? perDraft : [], nota: document.getElementById("perNota").value.trim(), by: me, admin: adminCode});
   if(r.status === 200){
     await refresh(); openPerEditor();
     document.getElementById("perNota").value = "";
-    perMsg(`Aggiunti ${r.data.turni} turni.`, "ok");
+    perMsg(r.data.turni === 1 ? "Aggiunto 1 turno." : `Aggiunti ${r.data.turni} turni.`, "ok");
   } else perMsg((r.data && r.data.error) || "Salvataggio non riuscito.", "err");
 });
 function renderPerList(){
@@ -1316,7 +1318,7 @@ function renderPerList(){
   list.innerHTML = per.length ? `<h2 class="sec" style="margin-top:16px;">Periodi inseriti</h2>` + per.map(p => {
     const turni = rows.filter(r => r.periodo === p.id);
     return `<div class="per">
-      <div class="per-head"><b>${fmtShort(parseD(p.dal))} – ${fmtShort(parseD(p.al))} ${parseD(p.al).getFullYear()}</b>
+      <div class="per-head"><b>dalla sera del ${fmtShort(parseD(p.dal))} alla mattina del ${fmtShort(addDays(parseD(p.al), 1))} ${addDays(parseD(p.al), 1).getFullYear()}</b>
         <button class="btn quiet" data-perdel="${esc(p.id)}">Elimina</button></div>
       <div class="note">${p.giorno ? "solo " + GIORNI_LUNGHI[p.giorno] + "-" + GIORNI_LUNGHI[p.giorno % 7 + 1] : "ogni notte"}${p.nota ? " · " + esc(p.nota) : ""}</div>
       ${turni.map(r => {
