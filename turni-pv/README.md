@@ -96,6 +96,7 @@ Dopo averli salvati, rilancia i workflow "Turni PV - pubblica su Cloudflare" e "
 Il server Cloudflare calcola i turni da solo, senza fine:
 - un turno ogni **sabato-domenica**;
 - per ogni festività nazionale che cade da lunedì a venerdì, un turno **vigilia + festivo** (es. 24-25 dic);
+- se il festivo cade di **venerdì**, il titolare del weekend prende servizio la sera del festivo: il suo turno va da venerdì sera a domenica (due notti; es. Natale 2026: 24-25 vigilia + festivo, 25-27 weekend);
 - i turni si assegnano **a rotazione** nell'ordine della sequenza (dal 19 dic 2026: Annabella, Silvana, Luigi,
   Graziella, Antonella).
 
