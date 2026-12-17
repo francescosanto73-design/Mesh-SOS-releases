@@ -369,7 +369,9 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
     </div></details></div>
     <div id="risBox" hidden><details class="sez"><summary>Persone di riserva</summary><div class="in">
       <p class="note">Non sono nella sequenza, ma all'occorrenza coprono un turno: possono scegliersi come profilo, prendere
-        turni liberi e accettare cambi, e chi gestisce i turni può passare loro un turno con "Cambia chi lo fa".</p>
+        turni liberi e accettare cambi, e chi gestisce i turni può passare loro un turno con "Cambia chi lo fa".
+        I loro turni non entrano nel saldo dei cambi: non maturano crediti e chi viene sostituito non ha debiti con loro
+        (nel riepilogo il turno conta per chi lo fa davvero).</p>
       <div id="risList" style="margin-top:10px"></div>
       <div id="risAdd" class="row"><input id="risNew" placeholder="Nome" autocapitalize="words" maxlength="30"><button class="btn" id="btnRisAdd">Aggiungi</button></div>
       <div class="msg" id="risMsg"></div>
@@ -808,7 +810,7 @@ function renderSwapTab(){
     <div class="saldo ${mio(s) ? "mine" : ""}">${personDot(s.deve)}<span>${s.deve === me ? "Tu devi" : esc(s.deve) + " deve"}
       ${s.turni === 1 ? "un turno" : s.turni + " turni"} a ${s.a === me ? "te" : esc(s.a)}</span><span class="n">${s.turni}</span></div>`).join("")
     : `<p class="note">${isAdm() ? "Tutti in pari: nessuno deve turni a nessuno." : me ? "Sei in pari: non devi turni a nessuno e nessuno ne deve a te." : "Scegli chi sei, in alto, per vedere il tuo saldo."}</p>`) +
-    `<p class="note" style="margin-top:8px">Ogni cambio accettato: chi cede il turno ne deve uno a chi lo prende. Un cambio in senso opposto tra le stesse due persone azzera il debito.</p>`;
+    `<p class="note" style="margin-top:8px">Ogni cambio accettato: chi cede il turno ne deve uno a chi lo prende. Un cambio in senso opposto tra le stesse due persone azzera il debito. Se il turno lo prende una persona di riserva non nasce nessun debito.</p>`;
   const ev = eventi();
   document.getElementById("eventiList").innerHTML = ev.length ? ev.slice(0, 25).map(e => `
     <div class="ev"><div class="t">${new Date(e.ts).toLocaleString("it-IT", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}</div>${esc(e.testo)}</div>`).join("")
@@ -965,7 +967,7 @@ async function onGestione(e){
   const persone = ((state && state.persone) || []).filter(p => p !== chi);
   const cambio = btn.dataset.gest === "cambio";
   const v = await ask(cambio ? "Cambia chi fa il turno" : "Assegna il turno",
-    cambio ? `Turno ${quando}, ora di ${chi}. A chi passa? Conta nel saldo dei cambi: ${chi} ne dovrà uno a chi lo prende.`
+    cambio ? `Turno ${quando}, ora di ${chi}. A chi passa? Conta nel saldo dei cambi (${chi} ne dovrà uno a chi lo prende), tranne se lo prende una persona di riserva.`
            : `Turno infrasettimanale ${quando}, ora libero. A chi lo assegni?`,
     {select: persone, input: cambio, optional: true, placeholder: "Commento (facoltativo)", ok: cambio ? "Registra il cambio" : "Assegna"});
   if(!v) return;

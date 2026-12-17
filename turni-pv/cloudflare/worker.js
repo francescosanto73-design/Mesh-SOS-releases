@@ -176,6 +176,7 @@ async function getState(db, url) {
     db.prepare("SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' GROUP BY from_name, accepted_by"),
     db.prepare("SELECT * FROM proposte WHERE stato = 'attesa' OR creato_il > ? ORDER BY d1 DESC LIMIT 60").bind(Date.now() - 90 * 86400000),
   ]);
+  const jolly = new Set((segs.riserve || []).filter((n) => !personeDa(segs, giorno).includes(n)));
   const turni = storici.results.map((r) => ({ id: r.d1, mese: r.mese, tipo: r.tipo, d1: r.d1, d2: r.d2, tit: r.tit, cam: r.cam,
     fest: r.fest, proposta: false }));
   if (segs.length) turni.push(...turniAssegnati(segs, segs[0].dal, fino).map((t) => ({ id: t.d1, ...t })));
@@ -199,7 +200,9 @@ async function getState(db, url) {
       deciso_da: q.deciso_da || "", creato_il: q.creato_il })),
     periodi: periodi.results.map((p) => ({ id: p.id, dal: p.dal, al: p.al, giorno: p.giorno, nota: p.nota || "" })),
     eventi: eventi.results.map((e) => ({ id: e.id, ts: e.ts, autore: e.autore || "", testo: e.testo })),
-    saldi: calcolaSaldi(saldi.results),
+    // Le persone di riserva (jolly) non maturano crediti e chi sostituiscono non ha debiti verso di loro:
+    // il turno passa semplicemente a loro (nel riepilogo conta per chi lo fa davvero).
+    saldi: calcolaSaldi(saldi.results.filter((r) => !jolly.has(r.from_name) && !jolly.has(r.accepted_by))),
     server_time: Date.now(),
   };
 }

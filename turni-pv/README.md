@@ -61,6 +61,8 @@ prende, cede o propone turni, vede il saldo dei cambi di tutti, e il nome "Ammin
 **Persone di riserva.** Nelle impostazioni (sezione "Persone di riserva") l'amministratore aggiunge chi non è nella
 sequenza ma all'occorrenza copre un turno: può sceglierla come profilo, prendere turni liberi e accettare cambi, e chi
 gestisce i turni può passarle un turno. Nel riepilogo compare solo negli anni in cui ha turni.
+Non entra nel saldo dei cambi: non matura crediti, e chi viene sostituito non ha debiti verso di lei; il turno conta
+nel riepilogo per lei e non più per chi è stato sostituito.
 
 **Gestione dei turni dal calendario.** Chi ha il codice delle impostazioni (il profilo Amministratore, oppure una persona
 che lo inserisce e sceglie "ricorda su questo telefono", es. chi gestisce il calendario per tutti) vede su ogni turno
