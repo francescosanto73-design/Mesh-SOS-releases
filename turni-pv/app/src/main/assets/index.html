@@ -296,7 +296,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <details class="sez" id="sezProp"><summary><span id="propTitolo">Aggiungi un turno fatto da te</span><span class="badge-in" id="propCount"></span></summary><div class="in"><div id="propForm">
         <p class="note">Ti fermi un giorno in piu o fai una notte infrasettimanale non prevista? Indica la notte: il turno entra nel
           calendario, a tuo nome, solo dopo l'ok dell'amministratore. Tutti ricevono una notifica.</p>
-        <label class="flab" for="propData">Notte del (il turno va dalla sera al mattino dopo)</label>
+        <label class="flab" for="propData">Turno del (va dalle 12:00 di questo giorno alle 20:00 del giorno dopo)</label>
         <input class="fld" id="propData" type="date">
         <label class="flab" for="propNota">Motivazione (massimo 300 caratteri)</label>
         <textarea class="fld" id="propNota" maxlength="300" rows="3" placeholder="es. mi fermo un giorno in piu"></textarea>
@@ -317,7 +317,10 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       </div>
       <div class="sum-card">
         <h2 class="sec">Legenda</h2>
+        <p class="note" style="margin:0 0 10px">Ogni turno va dalle <strong>12:00</strong> del primo giorno alle <strong>20:00</strong> dell'ultimo
+          (es. 24-25: dalle 12:00 del 24 alle 20:00 del 25).</p>
         <div class="legenda">
+          <span class="tag festivo">dalle 12:00 di Natale</span><span>weekend che inizia nel festivo del venerdì</span>
           <span class="tag oggi">in corso</span><span>il turno di oggi</span>
           <span class="tag festivo">Natale</span><span>giorno festivo (col suo nome)</span>
           <span class="tag cambio">cambio</span><span>lo fa un altro al posto di chi era in sequenza</span>
@@ -685,7 +688,7 @@ function buildChips(){
 function tagsFor(r, full){
   const cam = effectiveCam(r);
   const t = [];
-  if(r.anticipo) t.push(`<span class="tag festivo">dalla sera di ${esc(r.anticipo)}</span>`);
+  if(r.anticipo) t.push(`<span class="tag festivo">dalle 12:00 di ${esc(r.anticipo)}</span>`);
   if(r.fest) t.push(`<span class="tag festivo">${esc(full ? r.fest : r.fest.split(";")[0].trim())}</span>`);
   // Nella lista la motivazione (fino a 300 caratteri) va sotto, per intero; nel riquadro in alto solo l'inizio.
   const breve = r.motivo && r.motivo.length > 28 ? r.motivo.slice(0, 27) + "…" : r.motivo;

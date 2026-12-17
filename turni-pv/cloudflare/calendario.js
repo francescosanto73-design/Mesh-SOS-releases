@@ -2,8 +2,9 @@
 // Regola (verificata sui turni pianificati 2026-2027):
 //   - un turno ogni sabato-domenica;
 //   - per ogni festività nazionale che cade da lunedì a venerdì, un turno vigilia + festivo;
-//   - se il festivo cade di venerdì, il titolare del weekend prende servizio la sera del festivo
-//     (turno da venerdì sera a domenica: due notti). Il turno resta identificato dal sabato ("id");
+//   - ogni turno va dalle 12:00 del primo giorno alle 20:00 dell'ultimo;
+//   - se il festivo cade di venerdì, il titolare del weekend prende servizio alle 12:00 del festivo
+//     (turno da venerdì 12:00 a domenica 20:00: due notti). Il turno resta identificato dal sabato ("id");
 //   - i turni si assegnano a rotazione, nell'ordine della sequenza in vigore.
 // La sequenza può cambiare nel tempo: ogni "segmento" vale dal giorno "dal" al successivo,
 // e il primo turno dal giorno "dal" in poi tocca al primo nome della sua sequenza.
