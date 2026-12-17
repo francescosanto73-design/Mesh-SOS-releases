@@ -105,6 +105,11 @@ function requestRow(r) {
 const evento = (db, autore, testo) =>
   db.prepare("INSERT INTO eventi(ts, autore, testo) VALUES(?, ?, ?)").bind(Date.now(), autore || null, testo);
 const quando = (t) => labelFor(t.d1, t.d2);
+/** Avviso personale: solo "per" ne riceve la notifica (va nello stesso batch, subito dopo l'evento). */
+const eventoPer = (db, autore, per, testo) => [
+  evento(db, autore, testo),
+  db.prepare("INSERT INTO eventi_per(evento_id, per) VALUES(last_insert_rowid(), ?)").bind(per),
+];
 
 // ------------------------------------------------------------------ sequenza e turni
 
@@ -162,7 +167,7 @@ async function getState(db, url) {
   if (fino > massimo) fino = massimo;
   const inizio = segs.length ? segs[0].dal : "9999-12-31";
 
-  const [rev, storici, overrides, reqs, extra, periodi, eventi, saldi, proposte] = await db.batch([
+  const [rev, storici, overrides, reqs, extra, periodi, eventi, saldi, proposte, rest] = await db.batch([
     db.prepare("SELECT v FROM meta WHERE k = 'rev'"),
     db.prepare("SELECT * FROM turni WHERE d1 < ? ORDER BY d1").bind(inizio),
     db.prepare("SELECT * FROM overrides"),
@@ -172,9 +177,10 @@ async function getState(db, url) {
       LEFT JOIN periodi p ON p.id = e.periodo LEFT JOIN proposte q ON 'proposta:' || q.id = e.periodo
       WHERE e.d1 <= ? ORDER BY e.d1`).bind(fino),
     db.prepare("SELECT * FROM periodi ORDER BY dal"),
-    db.prepare("SELECT * FROM eventi ORDER BY id DESC LIMIT 50"),
+    db.prepare("SELECT e.*, p.per FROM eventi e LEFT JOIN eventi_per p ON p.evento_id = e.id ORDER BY e.id DESC LIMIT 60"),
     db.prepare("SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' GROUP BY from_name, accepted_by"),
     db.prepare("SELECT * FROM proposte WHERE stato = 'attesa' OR creato_il > ? ORDER BY d1 DESC LIMIT 60").bind(Date.now() - 90 * 86400000),
+    db.prepare("SELECT * FROM restituzioni WHERE stato = 'attesa' OR creato_il > ? ORDER BY creato_il DESC LIMIT 60").bind(Date.now() - 30 * 86400000),
   ]);
   const jolly = new Set((segs.riserve || []).filter((n) => !personeDa(segs, giorno).includes(n)));
   const turni = storici.results.map((r) => ({ id: r.d1, mese: r.mese, tipo: r.tipo, d1: r.d1, d2: r.d2, tit: r.tit, cam: r.cam,
@@ -199,7 +205,11 @@ async function getState(db, url) {
     proposte: proposte.results.map((q) => ({ id: q.id, d1: q.d1, d2: q.d2, chi: q.chi, nota: q.nota, stato: q.stato,
       deciso_da: q.deciso_da || "", creato_il: q.creato_il })),
     periodi: periodi.results.map((p) => ({ id: p.id, dal: p.dal, al: p.al, giorno: p.giorno, nota: p.nota || "" })),
-    eventi: eventi.results.map((e) => ({ id: e.id, ts: e.ts, autore: e.autore || "", testo: e.testo })),
+    // Le app vecchie leggono solo "eventi": gli avvisi personali stanno a parte, cosi non li notificano a tutti.
+    eventi: eventi.results.filter((e) => !e.per).slice(0, 50).map((e) => ({ id: e.id, ts: e.ts, autore: e.autore || "", testo: e.testo })),
+    avvisi: eventi.results.filter((e) => e.per).map((e) => ({ id: e.id, ts: e.ts, autore: e.autore || "", per: e.per, testo: e.testo })),
+    restituzioni: rest.results.map((q) => ({ id: q.id, shift_id: q.shift_id, shift_label: q.shift_label, da: q.da, a: q.a,
+      stato: q.stato, creato_il: q.creato_il })),
     // Le persone di riserva (jolly) non maturano crediti e chi sostituiscono non ha debiti verso di loro:
     // il turno passa semplicemente a loro (nel riepilogo conta per chi lo fa davvero).
     saldi: calcolaSaldi(saldi.results.filter((r) => !jolly.has(r.from_name) && !jolly.has(r.accepted_by))),
@@ -343,6 +353,87 @@ async function cambioGestore(db, id, body) {
   );
   await db.batch(stmts);
   return { ok: true, prima, nuovo };
+}
+
+// ------------------------------------------------------------------ restituzione dei turni
+
+/** Saldo tra due persone (positivo: "deve" deve turni ad "a"), senza le persone di riserva. */
+async function debito(db, segs, deve, a) {
+  const jolly = new Set((segs.riserve || []).filter((n) => !personeDa(segs, oggi()).includes(n)));
+  if (jolly.has(deve) || jolly.has(a)) return 0;
+  const { results } = await db.prepare(`SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted'
+    AND ((from_name = ?1 AND accepted_by = ?2) OR (from_name = ?2 AND accepted_by = ?1)) GROUP BY from_name, accepted_by`).bind(deve, a).all();
+  return results.reduce((s, r) => s + (r.from_name === deve ? r.n : -r.n), 0);
+}
+const titolareDi = async (db, t, id) => {
+  const ov = await db.prepare("SELECT new_holder FROM overrides WHERE shift_id = ?").bind(id).first();
+  return ov ? ov.new_holder : t.tit;
+};
+
+/** Chi ha un credito chiede a chi gli deve un turno di prendere questo suo turno. Avviso solo al debitore. */
+async function chiediRestituzione(db, body) {
+  const da = String(body.by ?? ""), a = String(body.a ?? ""), id = String(body.shift_id ?? "");
+  const segs = await segmenti(db);
+  if (!isPerson(segs, da) || !isPerson(segs, a) || da === a) throw new ApiError(400, "Persona sconosciuta");
+  const t = await turnoDi(db, segs, id);
+  if (!t) throw new ApiError(404, "Turno inesistente");
+  if (t.d1 < oggi()) throw new ApiError(409, "Il turno e gia iniziato");
+  if ((await titolareDi(db, t, id)) !== da) throw new ApiError(409, "Questo turno non e tuo");
+  const deve = await debito(db, segs, a, da);
+  const attesa = await db.prepare("SELECT COUNT(*) AS n FROM restituzioni WHERE stato = 'attesa' AND da = ? AND a = ?").bind(da, a).first("n");
+  if (deve <= 0) throw new ApiError(409, `${a} non ti deve turni`);
+  if (attesa >= deve) throw new ApiError(409, `Hai gia chiesto a ${a} tutti i turni che ti deve`);
+  if (await db.prepare("SELECT 1 FROM restituzioni WHERE stato = 'attesa' AND shift_id = ?").bind(id).first())
+    throw new ApiError(409, "Per questo turno c'e gia una richiesta di restituzione");
+  if (await db.prepare("SELECT 1 FROM requests WHERE status = 'open' AND shift_id = ?").bind(id).first())
+    throw new ApiError(409, "Per questo turno c'e gia una richiesta di cambio aperta: annullala prima");
+  const rid = newId(), lab = labelFor(t.d1, t.d2);
+  await db.batch([
+    db.prepare("INSERT INTO restituzioni(id, shift_id, shift_label, mese, da, a, stato, creato_il) VALUES(?, ?, ?, ?, ?, ?, 'attesa', ?)")
+      .bind(rid, id, lab, t.mese, da, a, Date.now()),
+    db.prepare(BUMP),
+    ...eventoPer(db, da, a, `${da} ti chiede la restituzione di un turno: prendere il suo turno ${lab}. Apri l'app per accettare o rifiutare.`),
+  ]);
+  return { ok: true, id: rid };
+}
+
+async function decidiRestituzione(db, rid, azione, body) {
+  const who = String(body.by ?? "");
+  const q = await db.prepare("SELECT * FROM restituzioni WHERE id = ?").bind(rid).first();
+  if (!q) throw new ApiError(404, "Richiesta inesistente");
+  if (q.stato !== "attesa") throw new ApiError(409, "La richiesta e gia stata decisa");
+  const now = Date.now();
+  const chiudi = (stato) => db.prepare("UPDATE restituzioni SET stato = ?2, deciso_il = ?3 WHERE id = ?1 AND stato = 'attesa'").bind(rid, stato, now);
+  if (azione === "annulla") {
+    if (who !== q.da) throw new ApiError(403, "Solo chi l'ha chiesta puo ritirarla");
+    await db.batch([chiudi("annullata"), db.prepare(BUMP), ...eventoPer(db, who, q.a, `${q.da} ha ritirato la richiesta di restituzione del turno ${q.shift_label}`)]);
+    return { ok: true };
+  }
+  if (who !== q.a) throw new ApiError(403, "Solo chi deve il turno puo rispondere");
+  if (azione === "rifiuta") {
+    await db.batch([chiudi("rifiutata"), db.prepare(BUMP), ...eventoPer(db, who, q.da, `${q.a} non può restituirti il turno ${q.shift_label}`)]);
+    return { ok: true };
+  }
+  // accetta: il turno passa al debitore, come un cambio accettato (in senso opposto: il debito si riduce di uno).
+  const segs = await segmenti(db);
+  const t = await turnoDi(db, segs, q.shift_id);
+  if (!t || t.d1 < oggi()) { await db.batch([chiudi("scaduta"), db.prepare(BUMP)]); throw new ApiError(409, "Il turno e gia iniziato"); }
+  if ((await titolareDi(db, t, q.shift_id)) !== q.da) {
+    await db.batch([chiudi("scaduta"), db.prepare(BUMP)]);
+    throw new ApiError(409, `Il turno non e piu di ${q.da}`);
+  }
+  const cid = newId();
+  const [upd] = await db.batch([
+    chiudi("accettata"),
+    db.prepare("UPDATE requests SET status = 'cancelled', cancelled_at = ?2 WHERE shift_id = ?1 AND status = 'open'").bind(q.shift_id, now),
+    db.prepare(`INSERT INTO requests(id, shift_id, shift_label, mese, from_name, status, created_at, accepted_by, accepted_at)
+      VALUES(?1, ?2, ?3, ?4, ?5, 'accepted', ?6, ?7, ?6)`).bind(cid, q.shift_id, q.shift_label, q.mese, q.da, now, q.a),
+    db.prepare("INSERT INTO note_richieste(request_id, testo) VALUES(?, ?)").bind(cid, "Restituzione di un turno"),
+    db.prepare("INSERT OR REPLACE INTO overrides(shift_id, original_holder, new_holder, from_request) VALUES(?, ?, ?, ?)").bind(q.shift_id, q.da, q.a, cid),
+    db.prepare(BUMP),
+    evento(db, who, `${q.a} restituisce un turno a ${q.da}: prende il turno ${q.shift_label} al posto di ${q.da}`),
+  ]);
+  return { ok: true, changes: upd.meta.changes };
 }
 
 // ------------------------------------------------------------------ sequenza dei turni
@@ -685,6 +776,9 @@ async function route(req, env) {
         if (path === "/api/requests") return json(200, await createRequest(env.DB, body));
         if (path === "/api/admin") { await checkAdmin(env, body); return json(200, { ok: true }); }
         if (path === "/api/rotazione") { await checkAdmin(env, body); return json(200, await setRotazione(env.DB, body)); }
+        if (path === "/api/restituzioni") return json(200, await chiediRestituzione(env.DB, body));
+        const mr = path.match(/^\/api\/restituzioni\/([A-Za-z0-9_-]{1,64})\/(accetta|rifiuta|annulla)$/);
+        if (mr) return json(200, await decidiRestituzione(env.DB, mr[1], mr[2], body));
         if (path === "/api/riserve") { await checkAdmin(env, body); return json(200, await setRiserva(env.DB, body)); }
         if (path === "/api/periodi") { await checkAdmin(env, body); return json(200, await addPeriodo(env.DB, body)); }
         let mm = path.match(/^\/api\/periodi\/([A-Za-z0-9_-]{1,64})\/elimina$/);

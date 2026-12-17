@@ -32,3 +32,9 @@ CREATE TABLE IF NOT EXISTS eventi(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEG
 INSERT OR IGNORE INTO meta(k, v) SELECT 'push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM eventi;
 -- Persone di riserva: non sono nella sequenza, ma possono coprire turni (cambi, turni liberi, assegnazioni).
 CREATE TABLE IF NOT EXISTS riserve(nome TEXT PRIMARY KEY, creato_da TEXT, creato_il INTEGER);
+-- Avvisi personali: un evento con destinatario arriva come notifica solo a quella persona.
+CREATE TABLE IF NOT EXISTS eventi_per(evento_id INTEGER PRIMARY KEY, per TEXT NOT NULL);
+-- Richieste di restituzione: chi ha un credito chiede a chi gli deve un turno di prendere un suo turno.
+CREATE TABLE IF NOT EXISTS restituzioni(id TEXT PRIMARY KEY, shift_id TEXT NOT NULL, shift_label TEXT NOT NULL, mese TEXT NOT NULL,
+  da TEXT NOT NULL, a TEXT NOT NULL, stato TEXT NOT NULL, creato_il INTEGER NOT NULL, deciso_il INTEGER);
+CREATE INDEX IF NOT EXISTS restituzioni_stato ON restituzioni(stato, creato_il);

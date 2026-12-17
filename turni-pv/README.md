@@ -58,6 +58,11 @@ Chi gestisce il calendario senza fare turni sceglie in "Tu sei" il profilo **Amm
 impostazioni, che su quel telefono resta salvato (impostazioni e approvazioni non lo chiedono più). L'amministratore non
 prende, cede o propone turni, vede il saldo dei cambi di tutti, e il nome "Amministratore" non può entrare nella sequenza.
 
+**Crediti e debiti sui turni.** Su ogni riquadro del calendario, da oggi al 31/12, compaiono i crediti e i debiti di chi
+fa quel turno (es. "Debito: 1 turno con Graziella"). Accanto a un proprio credito c'è **Richiedi**: chiede a chi deve il
+turno di prendere quel turno. La richiesta arriva come notifica solo a quella persona (avviso personale), che accetta o
+rifiuta dal riquadro o dal tab Cambi; se accetta il turno passa a lei, il debito scende di uno e tutti ricevono la notifica.
+
 **Persone di riserva.** Nelle impostazioni (sezione "Persone di riserva") l'amministratore aggiunge chi non è nella
 sequenza ma all'occorrenza copre un turno: può sceglierla come profilo, prendere turni liberi e accettare cambi, e chi
 gestisce i turni può passarle un turno. Nel riepilogo compare solo negli anni in cui ha turni.

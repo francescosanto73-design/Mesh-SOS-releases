@@ -44,7 +44,8 @@ export async function inviaPush(env) {
     await db.prepare("INSERT OR IGNORE INTO meta(k, v) SELECT 'push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM eventi").run();
     return { inviati: 0 };
   }
-  const { results } = await db.prepare("SELECT * FROM eventi WHERE id > ? ORDER BY id LIMIT 20").bind(Number(last)).all();
+  const { results } = await db.prepare(`SELECT e.*, p.per FROM eventi e LEFT JOIN eventi_per p ON p.evento_id = e.id
+    WHERE e.id > ? ORDER BY e.id LIMIT 20`).bind(Number(last)).all();
   if (!results.length) return { inviati: 0 };
   const max = results[results.length - 1].id;
   const presa = await db.prepare("UPDATE meta SET v = ? WHERE k = 'push_last' AND v = ?").bind(String(max), String(last)).run();
@@ -59,7 +60,9 @@ export async function inviaPush(env) {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ message: { topic,
-        data: { id: String(e.id), autore: e.autore || "", testo: e.testo, topic },
+        // Avviso personale: testo vuoto (le app vecchie lo ignorano), il testo va in "testo_per" per il solo destinatario.
+        data: e.per ? { id: String(e.id), autore: e.autore || "", testo: "", per: e.per, testo_per: e.testo, topic }
+          : { id: String(e.id), autore: e.autore || "", testo: e.testo, topic },
         android: { priority: "HIGH", ttl: "86400s" } } }),
     });
     if (r.ok) inviati++; else console.log("FCM: HTTP", r.status, (await r.text()).slice(0, 200));
