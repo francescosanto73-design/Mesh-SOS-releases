@@ -41,3 +41,7 @@ CREATE INDEX IF NOT EXISTS restituzioni_stato ON restituzioni(stato, creato_il);
 -- Chat di gruppo (messaggi conservati per sempre).
 CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, autore TEXT NOT NULL, testo TEXT NOT NULL);
 INSERT OR IGNORE INTO meta(k, v) SELECT 'chat_push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM chat;
+-- Correzione dello storico: il turno di Ferragosto 2026 "di Vittoria" era un refuso del file iniziale (nessuno lo ha fatto).
+UPDATE meta SET v = CAST(v AS INTEGER) + 1 WHERE k = 'rev' AND EXISTS (SELECT 1 FROM turni WHERE d1 = '2026-08-15' AND tit = 'Vittoria');
+DELETE FROM overrides WHERE shift_id = '2026-08-15' AND EXISTS (SELECT 1 FROM turni WHERE d1 = '2026-08-15' AND tit = 'Vittoria');
+DELETE FROM turni WHERE d1 = '2026-08-15' AND tit = 'Vittoria';

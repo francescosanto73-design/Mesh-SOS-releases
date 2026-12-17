@@ -4,8 +4,7 @@
   "Graziella",
   "Antonella",
   "Annabella",
-  "Silvana",
-  "Vittoria"
+  "Silvana"
  ],
  "turni": [
   {
@@ -356,16 +355,6 @@
    "tit": "Silvana",
    "cam": "",
    "fest": "",
-   "proposta": false
-  },
-  {
-   "mese": "Agosto 2026",
-   "tipo": "s/d",
-   "d1": "2026-08-15",
-   "d2": "2026-08-16",
-   "tit": "Vittoria",
-   "cam": "",
-   "fest": "Ferragosto",
    "proposta": false
   },
   {
