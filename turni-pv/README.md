@@ -109,10 +109,11 @@ Dopo averli salvati, rilancia i workflow "Turni PV - pubblica su Cloudflare" e "
 
 ## Calendario perpetuo (server Cloudflare)
 
-Il server Cloudflare calcola i turni da solo, senza fine (ogni turno va dalle 12:00 del primo giorno alle 20:00 dell'ultimo):
+Il server Cloudflare calcola i turni da solo, senza fine. Orari: weekend dalle 12:00 del sabato alle 20:00
+della domenica; festivi e infrasettimanali dalle 20:00 del giorno prima alle 20:00 del giorno festivo o di ferie:
 - un turno ogni **sabato-domenica**;
 - per ogni festività nazionale che cade da lunedì a venerdì, un turno **vigilia + festivo** (es. 24-25 dic);
-- se il festivo cade di **venerdì**, il titolare del weekend prende servizio alle 12:00 del festivo: il suo turno va da venerdì alle 12:00 a domenica alle 20:00 (due notti; es. Natale 2026: 24-25 vigilia + festivo, 25-27 weekend);
+- se il festivo cade di **venerdì**, il titolare del weekend prende servizio alle 20:00 del festivo: il suo turno va da venerdì alle 20:00 a domenica alle 20:00 (due notti; es. Natale 2026: 24-25 vigilia + festivo, 25-27 weekend);
 - i turni si assegnano **a rotazione** nell'ordine della sequenza (dal 19 dic 2026: Annabella, Silvana, Luigi,
   Graziella, Antonella).
 
