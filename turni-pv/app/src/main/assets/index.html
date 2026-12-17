@@ -1649,10 +1649,7 @@ document.getElementById("btnUpdate").addEventListener("click", () => {
 // Avvio
 // ---------------------------------------------------------------------
 renderAll();
-refresh().then(() => {
-  const el = document.querySelector(".card.is-today") || document.querySelector(".card:not(.is-past)");
-  if(el) el.scrollIntoView({block: "center"});
-});
+refresh();
 if(native && cfgOk()) native.checkUpdate();
 setInterval(() => { if(document.visibilityState === "visible") refresh(); }, 20000);
 </script>
