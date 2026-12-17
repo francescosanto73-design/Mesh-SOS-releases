@@ -42,6 +42,10 @@ class Prefs(ctx: Context) {
     var lastEvent: Long
         get() = sp.getLong("last_event", -1L)
         set(v) = sp.edit().putLong("last_event", v).apply()
+    /** Id dell'ultimo messaggio di chat gia visto/notificato (-1: mai controllato). */
+    var lastChat: Long
+        get() = sp.getLong("last_chat", -1L)
+        set(v) = sp.edit().putLong("last_chat", v).apply()
     /** Argomento Firebase a cui il telefono e iscritto. */
     var pushTopic: String
         get() = sp.getString("push_topic", "") ?: ""
@@ -165,6 +169,7 @@ object Notifier {
     const val CH_CAMBI = "cambi"
     const val CH_UPDATE = "aggiornamenti"
     const val CH_PROMEMORIA = "promemoria"
+    const val CH_CHAT = "chat"
 
     fun createChannels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -172,6 +177,7 @@ object Notifier {
         nm.createNotificationChannel(NotificationChannel(CH_CAMBI, "Cambi turno", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CH_UPDATE, "Aggiornamenti app", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_PROMEMORIA, "Promemoria turni", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CH_CHAT, "Chat", NotificationManager.IMPORTANCE_DEFAULT))
     }
 
     fun show(ctx: Context, channel: String, id: Int, title: String, text: String) {

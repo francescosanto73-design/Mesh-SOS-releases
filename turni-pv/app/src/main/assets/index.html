@@ -57,6 +57,18 @@ h1{font-family:var(--mono); font-size:1.15rem; font-weight:700; margin:0;}
 .whoami select{font:600 .82rem var(--sans); color:var(--fg); background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:5px 8px;}
 
 main{padding-bottom:48px;}
+#view-chat{margin-top:12px;}
+#chatMore{text-align:center; margin-bottom:8px;}
+#chatList{display:flex; flex-direction:column; gap:6px; padding-bottom:8px;}
+.chat-day{align-self:center; font-size:.7rem; font-weight:700; color:var(--fg-muted); background:var(--surface-2); padding:3px 10px; border-radius:10px; margin:8px 0 2px;}
+.msg-b{max-width:82%; align-self:flex-start; background:var(--surface); border:1px solid var(--border); border-radius:12px 12px 12px 4px; padding:7px 10px;}
+.msg-b.mio{align-self:flex-end; background:color-mix(in srgb, var(--accent) 16%, var(--surface)); border-radius:12px 12px 4px 12px;}
+.msg-b .chi{font-size:.72rem; font-weight:700; display:flex; align-items:center; gap:5px; margin-bottom:2px;}
+.msg-b .tx{font-size:.9rem; white-space:pre-wrap; overflow-wrap:anywhere;}
+.msg-b .ora{font-size:.65rem; color:var(--fg-muted); text-align:right; margin-top:2px;}
+.chat-empty{text-align:center; color:var(--fg-muted); font-size:.85rem; padding:30px 0;}
+.chat-bar{position:sticky; bottom:0; display:flex; gap:8px; align-items:flex-end; padding:10px 0; background:var(--bg); border-top:1px solid var(--border);}
+.chat-bar textarea{flex:1; resize:none; max-height:120px; font:500 .95rem var(--sans); padding:9px 11px; border-radius:12px; border:1px solid var(--border); background:var(--surface); color:var(--fg);}
 .banner{margin-top:12px; border-radius:12px; padding:10px 14px; font-size:.8rem; display:flex; align-items:center; gap:10px;}
 .banner.upd{background:var(--cambio-bg); color:var(--cambio-fg);}
 .banner.off{background:var(--err-bg); color:var(--err);}
@@ -256,6 +268,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <div class="tab" id="tab-cal" role="tab" aria-selected="true">Calendario<span class="badge" id="calBadge" hidden>0</span></div>
       <div class="tab" id="tab-sum" role="tab" aria-selected="false">Riepilogo</div>
       <div class="tab" id="tab-swap" role="tab" aria-selected="false">Cambi<span class="badge" id="swapBadge" hidden>0</span></div>
+      <div class="tab" id="tab-chat" role="tab" aria-selected="false">Chat<span class="badge" id="chatBadge" hidden>0</span></div>
     </div>
   </header>
 
@@ -326,6 +339,15 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <div id="swapHistList"></div>
       <h2 class="sec" style="margin-top:16px;">Novità</h2>
       <div class="swap-card" id="eventiList"></div>
+    </div>
+
+    <div id="view-chat" hidden>
+      <div id="chatMore" hidden><button class="btn quiet" id="btnChatMore">Messaggi precedenti</button></div>
+      <div id="chatList"></div>
+      <div class="chat-bar">
+        <textarea id="chatIn" rows="1" maxlength="1000" placeholder="Scrivi un messaggio a tutti…"></textarea>
+        <button class="btn primary" id="btnChatSend">Invia</button>
+      </div>
     </div>
   </main>
 </div>
@@ -536,6 +558,8 @@ let sumYear = new Date().getFullYear();
 let rotDraft = null;        // sequenza in modifica nelle impostazioni
 const ADMIN = "Amministratore"; // profilo di chi gestisce il calendario senza fare turni
 let adminMem = null;        // codice impostazioni gia verificato: resta finche l'app e aperta (per approvare dal calendario)
+let chatMsgs = [];            // chat di gruppo: messaggi in ordine di id
+let chatAltri = null;         // null: non so se ce ne sono di piu vecchi
 let adminCode = null;       // codice impostazioni, solo finche le impostazioni restano aperte
 let showPassati = false;
 let soloMiei = localStorage.getItem("turnipv_solo_miei") === "1";
@@ -566,6 +590,7 @@ try{
 
 function setState(s){
   state = s;
+  uniscoChat(s.chat || []);
   rows = (s.turni || []).map((r,i) => ({...r, i, dd1: parseD(r.d1), dd2: parseD(r.d2)}));
   rowsById = {}; rows.forEach(r => { if(!r.id) r.id = r.d1; rowsById[r.id] = r; });
 }
@@ -995,7 +1020,7 @@ function renderPropAdmin(){
   }));
 }
 function renderAll(){
-  renderConn(); renderWhoami(); renderCal(); renderSummary(); renderSwapTab();
+  renderConn(); renderWhoami(); renderCal(); renderSummary(); renderSwapTab(); renderChat(false);
   document.documentElement.style.setProperty("--head-h", document.getElementById("head").offsetHeight + "px");
 }
 
@@ -1166,13 +1191,96 @@ document.getElementById("chipRow").style.opacity = soloMiei ? ".4" : "";
 
 function selectTab(id){
   currentTab = id;
-  ["tab-cal","tab-sum","tab-swap"].forEach(t => document.getElementById(t).setAttribute("aria-selected", String(t === id)));
+  ["tab-cal","tab-sum","tab-swap","tab-chat"].forEach(t => document.getElementById(t).setAttribute("aria-selected", String(t === id)));
   document.getElementById("view-cal").hidden = id !== "tab-cal";
   document.getElementById("view-sum").hidden = id !== "tab-sum";
   document.getElementById("view-swap").hidden = id !== "tab-swap";
-  window.scrollTo(0, 0);
+  document.getElementById("view-chat").hidden = id !== "tab-chat";
+  if(id === "tab-chat"){ renderChat(true); aggiornaChat(); } else window.scrollTo(0, 0);
 }
-["tab-cal","tab-sum","tab-swap"].forEach(t => document.getElementById(t).addEventListener("click", () => selectTab(t)));
+["tab-cal","tab-sum","tab-swap","tab-chat"].forEach(t => document.getElementById(t).addEventListener("click", () => selectTab(t)));
+
+// ---------------------------------------------------------------------
+// Chat di gruppo
+// ---------------------------------------------------------------------
+function chatMax(){ return chatMsgs.length ? chatMsgs[chatMsgs.length - 1].id : 0; }
+function chatLetto(){ return +(localStorage.getItem("turnipv_chat_letto") || 0); }
+function uniscoChat(lista){
+  if(!lista.length) return false;
+  const ids = new Set(chatMsgs.map(m => m.id)), prima = chatMax();
+  const nuovi = lista.filter(m => !ids.has(m.id));
+  if(!nuovi.length) return false;
+  chatMsgs = [...chatMsgs, ...nuovi].sort((a, b) => a.id - b.id);
+  if(chatAltri === null && state && state.chat) chatAltri = state.chat.length >= 100;
+  // Avviso nell'app per i messaggi nuovi degli altri, se non sto guardando la chat.
+  if(prima && currentTab !== "tab-chat") nuovi.filter(m => m.id > prima && m.autore !== me).slice(-2).forEach(m => showToast(`${m.autore}: ${m.testo.slice(0, 80)}`));
+  return true;
+}
+function giornoChat(ts){
+  const d = new Date(ts); d.setHours(0,0,0,0);
+  const diff = Math.round((today - d) / 86400000);
+  return diff === 0 ? "Oggi" : diff === 1 ? "Ieri" : `${wd(d)} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()].toLowerCase()} ${d.getFullYear() !== today.getFullYear() ? d.getFullYear() : ""}`.trim();
+}
+function renderChatBadge(){
+  const n = chatMsgs.filter(m => m.id > chatLetto() && m.autore !== me).length;
+  const b = document.getElementById("chatBadge"); b.hidden = !n || currentTab === "tab-chat"; b.textContent = n > 99 ? "99+" : n;
+}
+function renderChat(inFondo){
+  renderChatBadge();
+  if(currentTab !== "tab-chat") return;
+  const list = document.getElementById("chatList");
+  const vicinoFondo = window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
+  let html = "", giorno = "";
+  for(const m of chatMsgs){
+    const g = giornoChat(m.ts);
+    if(g !== giorno){ html += `<div class="chat-day">${esc(g)}</div>`; giorno = g; }
+    const mio = me && m.autore === me, ora = new Date(m.ts).toTimeString().slice(0, 5);
+    html += `<div class="msg-b ${mio ? "mio" : ""}">${mio ? "" : `<div class="chi">${m.autore === ADMIN ? "&#9881;" : personDot(m.autore)}${esc(m.autore)}</div>`}
+      <div class="tx">${esc(m.testo)}</div><div class="ora">${ora}</div></div>`;
+  }
+  list.innerHTML = html || `<div class="chat-empty">Ancora nessun messaggio. Scrivi il primo!</div>`;
+  document.getElementById("chatMore").hidden = !chatAltri;
+  const inp = document.getElementById("chatIn"), btn = document.getElementById("btnChatSend");
+  inp.disabled = btn.disabled = !me || online === false;
+  inp.placeholder = !me ? "Scegli chi sei (in alto) per scrivere" : online === false ? "Server non raggiungibile" : "Scrivi un messaggio a tutti…";
+  if(inFondo || vicinoFondo) window.scrollTo(0, document.body.scrollHeight);
+  if(chatMsgs.length) localStorage.setItem("turnipv_chat_letto", String(chatMax()));
+  renderChatBadge();
+}
+let chatInCorso = false;
+async function aggiornaChat(){
+  if(!cfgOk() || chatInCorso) return;
+  chatInCorso = true;
+  try{
+    const r = await api("GET", "/api/chat?dopo=" + chatMax());
+    if(r.status === 200 && r.data && uniscoChat(r.data.messaggi || [])) renderChat(false);
+  } finally { chatInCorso = false; }
+}
+setInterval(() => { if(currentTab === "tab-chat" && document.visibilityState === "visible") aggiornaChat(); }, 4000);
+document.getElementById("btnChatMore").addEventListener("click", async () => {
+  const b = document.getElementById("btnChatMore"); b.disabled = true;
+  const h = document.body.scrollHeight;
+  const r = await api("GET", "/api/chat?prima=" + (chatMsgs.length ? chatMsgs[0].id : 0));
+  b.disabled = false;
+  if(r.status !== 200 || !r.data) return showToast("Non riuscito.");
+  const ids = new Set(chatMsgs.map(m => m.id));
+  chatMsgs = [...(r.data.messaggi || []).filter(m => !ids.has(m.id)), ...chatMsgs].sort((a, b) => a.id - b.id);
+  chatAltri = !!r.data.altri;
+  renderChat(false);
+  window.scrollTo(0, document.body.scrollHeight - h);
+});
+const chatIn = document.getElementById("chatIn");
+chatIn.addEventListener("input", () => { chatIn.style.height = "auto"; chatIn.style.height = Math.min(chatIn.scrollHeight, 120) + "px"; });
+document.getElementById("btnChatSend").addEventListener("click", async () => {
+  const testo = chatIn.value.trim();
+  if(!testo) return;
+  if(!me) return showToast("Scegli prima chi sei (\"Tu sei\", in alto).");
+  const b = document.getElementById("btnChatSend"); b.disabled = true;
+  const r = await api("POST", "/api/chat", {by: me, testo});
+  b.disabled = false;
+  if(r.status === 200){ chatIn.value = ""; chatIn.style.height = "auto"; await aggiornaChat(); renderChat(true); }
+  else showToast((r.data && r.data.error) || "Messaggio non inviato. Riprova.");
+});
 
 // ---------------------------------------------------------------------
 // Impostazioni e aggiornamenti

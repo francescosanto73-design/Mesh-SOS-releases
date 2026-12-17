@@ -37,33 +37,43 @@ async function accessToken(sa) {
 }
 
 /** Manda le novita non ancora inviate. Chi arriva per secondo (richieste contemporanee) non rimanda le stesse. */
+/** Prende in carico gli elementi nuovi di una tabella (eventi o chat) segnando il punto in meta[chiave]. */
+async function nuovi(db, chiave, sql, initSql) {
+  const last = await db.prepare("SELECT v FROM meta WHERE k = ?").bind(chiave).first("v");
+  if (last == null) { await db.prepare(initSql).run(); return []; }
+  const { results } = await db.prepare(sql).bind(Number(last)).all();
+  if (!results.length) return [];
+  const max = results[results.length - 1].id;
+  const presa = await db.prepare("UPDATE meta SET v = ? WHERE k = ? AND v = ?").bind(String(max), chiave, String(last)).run();
+  return presa.meta.changes ? results : [];
+}
+
 export async function inviaPush(env) {
   const db = env.DB;
-  const last = await db.prepare("SELECT v FROM meta WHERE k = 'push_last'").first("v");
-  if (last == null) {
-    await db.prepare("INSERT OR IGNORE INTO meta(k, v) SELECT 'push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM eventi").run();
-    return { inviati: 0 };
-  }
-  const { results } = await db.prepare(`SELECT e.*, p.per FROM eventi e LEFT JOIN eventi_per p ON p.evento_id = e.id
-    WHERE e.id > ? ORDER BY e.id LIMIT 20`).bind(Number(last)).all();
-  if (!results.length) return { inviati: 0 };
-  const max = results[results.length - 1].id;
-  const presa = await db.prepare("UPDATE meta SET v = ? WHERE k = 'push_last' AND v = ?").bind(String(max), String(last)).run();
-  if (!presa.meta.changes || !env.FCM_SERVICE_ACCOUNT) return { inviati: 0 };
+  const eventi = await nuovi(db, "push_last", `SELECT e.*, p.per FROM eventi e LEFT JOIN eventi_per p ON p.evento_id = e.id
+    WHERE e.id > ? ORDER BY e.id LIMIT 20`,
+    "INSERT OR IGNORE INTO meta(k, v) SELECT 'push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM eventi");
+  const chat = await nuovi(db, "chat_push_last", "SELECT * FROM chat WHERE id > ? ORDER BY id LIMIT 20",
+    "INSERT OR IGNORE INTO meta(k, v) SELECT 'chat_push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM chat");
+  if ((!eventi.length && !chat.length) || !env.FCM_SERVICE_ACCOUNT) return { inviati: 0 };
 
   const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT);
   const token = await accessToken(sa);
   const topic = await topicFor(env.TURNI_CODE);
+  const recente = (x) => Date.now() - x.ts < RECENTI_MS;
+  // Testo vuoto per avvisi personali e chat: le app vecchie li ignorano.
+  const dati = [
+    ...eventi.filter(recente).map((e) => (e.per
+      ? { id: String(e.id), autore: e.autore || "", testo: "", per: e.per, testo_per: e.testo, topic }
+      : { id: String(e.id), autore: e.autore || "", testo: e.testo, topic })),
+    ...chat.filter(recente).map((m) => ({ tipo: "chat", id: String(m.id), autore: m.autore, testo: "", chat: m.testo.slice(0, 900), topic })),
+  ];
   let inviati = 0;
-  for (const e of results.filter((x) => Date.now() - x.ts < RECENTI_MS)) {
+  for (const data of dati) {
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ message: { topic,
-        // Avviso personale: testo vuoto (le app vecchie lo ignorano), il testo va in "testo_per" per il solo destinatario.
-        data: e.per ? { id: String(e.id), autore: e.autore || "", testo: "", per: e.per, testo_per: e.testo, topic }
-          : { id: String(e.id), autore: e.autore || "", testo: e.testo, topic },
-        android: { priority: "HIGH", ttl: "86400s" } } }),
+      body: JSON.stringify({ message: { topic, data, android: { priority: "HIGH", ttl: "86400s" } } }),
     });
     if (r.ok) inviati++; else console.log("FCM: HTTP", r.status, (await r.text()).slice(0, 200));
   }

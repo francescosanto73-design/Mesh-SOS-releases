@@ -56,6 +56,15 @@ class PushService : FirebaseMessagingService() {
     override fun onMessageReceived(msg: RemoteMessage) {
         val d = msg.data
         val prefs = Prefs(applicationContext)
+        if (d["tipo"] == "chat") {
+            if (d["topic"] != null && d["topic"] != Push.topicFor(prefs.code)) return
+            val id = d["id"]?.toLongOrNull() ?: return
+            if (id <= prefs.lastChat) return
+            Notifier.createChannels(applicationContext)
+            CheckWorker.notifyChat(applicationContext, prefs, id, d["autore"].orEmpty(), d["chat"].orEmpty())
+            prefs.lastChat = id
+            return
+        }
         // Avviso personale: solo per il destinatario (gli altri telefoni lo ignorano).
         val per = d["per"].orEmpty()
         if (per.isNotEmpty() && per != prefs.me) return

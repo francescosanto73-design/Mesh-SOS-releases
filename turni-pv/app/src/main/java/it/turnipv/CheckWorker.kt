@@ -30,6 +30,7 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
         val state = fetchState(prefs)
         if (state != null) {
             checkEvents(applicationContext, prefs, state)
+            checkChat(applicationContext, prefs, state)
             checkReminders(applicationContext, prefs, state, LocalDateTime.now())
         }
         Updater.check(applicationContext, prefs)?.let { u ->
@@ -129,6 +130,31 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
             if (me.isNotEmpty() && autore == me) return
             val title = if (me.isNotEmpty() && testo.contains(me)) "Turni PV – ti riguarda" else "Turni PV"
             Notifier.show(ctx, Notifier.CH_CAMBI, ("ev:$id").hashCode(), title, testo)
+        }
+
+        /** Messaggio della chat di gruppo (non i miei). */
+        fun notifyChat(ctx: Context, prefs: Prefs, id: Long, autore: String, testo: String) {
+            if (testo.isEmpty() || (prefs.me.isNotEmpty() && autore == prefs.me)) return
+            Notifier.show(ctx, Notifier.CH_CHAT, ("chat:$id").hashCode(), "Chat – $autore", testo)
+        }
+
+        fun maxChat(state: JSONObject): Long {
+            val arr = state.optJSONArray("chat") ?: return 0L
+            return (0 until arr.length()).maxOfOrNull { arr.getJSONObject(it).optLong("id") } ?: 0L
+        }
+
+        fun checkChat(ctx: Context, prefs: Prefs, state: JSONObject) {
+            val arr = state.optJSONArray("chat") ?: return
+            val max = maxChat(state)
+            val last = prefs.lastChat
+            if (last < 0) { prefs.lastChat = max; return }
+            val nuovi = (0 until arr.length()).map { arr.getJSONObject(it) }
+                .filter { it.optLong("id") > last && (prefs.me.isEmpty() || it.optString("autore") != prefs.me) }
+            if (nuovi.size > 4) {
+                Notifier.show(ctx, Notifier.CH_CHAT, 7002, "Chat: ${nuovi.size} nuovi messaggi",
+                    nuovi.takeLast(4).joinToString("\n") { it.optString("autore") + ": " + it.optString("testo") })
+            } else for (m in nuovi) notifyChat(ctx, prefs, m.optLong("id"), m.optString("autore"), m.optString("testo"))
+            if (max > last) prefs.lastChat = max
         }
 
         /** Ogni cambiamento fatto da un altro (richieste, cambi, turni infrasettimanali, sequenza) -> notifica. */
