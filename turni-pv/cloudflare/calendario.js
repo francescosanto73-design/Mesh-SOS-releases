@@ -2,6 +2,8 @@
 // Regola (verificata sui turni pianificati 2026-2027):
 //   - un turno ogni sabato-domenica;
 //   - per ogni festività nazionale che cade da lunedì a venerdì, un turno vigilia + festivo;
+//   - se il festivo cade di venerdì, il titolare del weekend prende servizio la sera del festivo
+//     (turno da venerdì sera a domenica: due notti). Il turno resta identificato dal sabato ("id");
 //   - i turni si assegnano a rotazione, nell'ordine della sequenza in vigore.
 // La sequenza può cambiare nel tempo: ogni "segmento" vale dal giorno "dal" al successivo,
 // e il primo turno dal giorno "dal" in poi tocca al primo nome della sua sequenza.
@@ -44,14 +46,16 @@ export function festivita(y) {
 }
 const nomeFesta = (d) => festivita(d.getUTCFullYear()).get(ymd(d));
 
-/** Turni (senza titolare) con d1 tra da e a, inclusi, in ordine. */
+/** Turni (senza titolare) il cui id (d1, o il sabato per un weekend anticipato) e tra da e a, inclusi, in ordine. */
 export function turniTra(da, a) {
   const out = [];
   for (let d = toDate(da), fine = toDate(a); d <= fine; d = addDays(d, 1)) {
     const dopo = addDays(d, 1), wd = d.getUTCDay();
     if (wd === 6) { // sabato-domenica
       const fest = [nomeFesta(d), nomeFesta(dopo)].filter(Boolean).join("; ");
-      out.push({ d1: ymd(d), d2: ymd(dopo), tipo: "s/d", fest });
+      const prima = addDays(d, -1), festaVen = nomeFesta(prima);
+      if (festaVen) out.push({ id: ymd(d), d1: ymd(prima), d2: ymd(dopo), tipo: "s/d", fest, anticipo: festaVen });
+      else out.push({ d1: ymd(d), d2: ymd(dopo), tipo: "s/d", fest });
     } else { // vigilia + festivo, se il festivo cade da lunedì a venerdì (sabato e domenica sono già nel weekend)
       const fest = nomeFesta(dopo), wd2 = dopo.getUTCDay();
       if (fest && wd2 >= 1 && wd2 <= 5) out.push({ d1: ymd(d), d2: ymd(dopo), tipo: "festivo", fest });
@@ -70,7 +74,7 @@ export function turniAssegnati(segmenti, da, a) {
     if (fine < da || fine < seg.dal) continue;
     const lista = turniTra(seg.dal, fine);
     lista.forEach((t, i) => {
-      if (t.d1 < da) return;
+      if ((t.id || t.d1) < da) return;
       const d2 = toDate(t.d2);
       out.push({ ...t, tit: seg.ordine[i % seg.ordine.length], cam: "", proposta: false,
         mese: `${MESI_LUNGHI[d2.getUTCMonth()]} ${d2.getUTCFullYear()}` });
@@ -82,5 +86,5 @@ export function turniAssegnati(segmenti, da, a) {
 /** Il turno generato che inizia in `d1`, oppure null. */
 export function turnoGenerato(segmenti, d1) {
   if (!segmenti.length || d1 < segmenti[0].dal) return null;
-  return turniAssegnati(segmenti, d1, d1).find((t) => t.d1 === d1) || null;
+  return turniAssegnati(segmenti, d1, d1).find((t) => (t.id || t.d1) === d1) || null;
 }

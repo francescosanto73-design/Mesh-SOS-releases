@@ -456,8 +456,8 @@ async function assegnaTurno(db, id, body) {
 
 /** Chi ha gia il turno di quella notte (calendario o infrasettimanale), o null se la notte e scoperta. */
 async function notteCoperta(db, segs, d) {
-  for (const t of turniTra(ymd(addDays(toDate(d), -3)), d)) {
-    if (t.d1 <= d && d < t.d2) { const g = await turnoDi(db, segs, t.d1); return g ? `il turno ${quando(g)}` : "un altro turno"; }
+  for (const t of turniTra(ymd(addDays(toDate(d), -3)), ymd(addDays(toDate(d), 1)))) {
+    if (t.d1 <= d && d < t.d2) { const g = await turnoDi(db, segs, t.id || t.d1); return g ? `il turno ${quando(g)}` : "un altro turno"; }
   }
   const s = await db.prepare("SELECT d1, d2 FROM turni WHERE d1 <= ?1 AND d2 > ?1").bind(d).first();
   if (s && segs.length && d < segs[0].dal) return `il turno ${quando(s)}`;

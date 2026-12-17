@@ -636,6 +636,7 @@ function buildChips(){
 function tagsFor(r, full){
   const cam = effectiveCam(r);
   const t = [];
+  if(r.anticipo) t.push(`<span class="tag festivo">dalla sera di ${esc(r.anticipo)}</span>`);
   if(r.fest) t.push(`<span class="tag festivo">${esc(full ? r.fest : r.fest.split(";")[0].trim())}</span>`);
   // Nella lista la motivazione (fino a 300 caratteri) va sotto, per intero; nel riquadro in alto solo l'inizio.
   const breve = r.motivo && r.motivo.length > 28 ? r.motivo.slice(0, 27) + "…" : r.motivo;
@@ -1149,8 +1150,8 @@ function openRotEditor(){
   rotDraft = [...segs[segs.length-1].ordine];
   const oggi = state.oggi || ymdDash(today);
   const sel = document.getElementById("rotDal");
-  sel.innerHTML = rows.filter(r => r.id === r.d1 && r.d1 >= oggi && r.d1 >= segs[0].dal).slice(0, 60)
-    .map(r => `<option value="${r.d1}">${fmtShort(r.dd1)} – ${fmtShort(r.dd2)} ${r.dd2.getFullYear()} (${wd(r.dd1)}-${wd(r.dd2)})${r.fest ? " · " + esc(r.fest) : ""}</option>`).join("");
+  sel.innerHTML = rows.filter(r => (r.id === r.d1 || r.anticipo) && r.id >= oggi && r.id >= segs[0].dal).slice(0, 60)
+    .map(r => `<option value="${r.id}">${fmtShort(r.dd1)} – ${fmtShort(r.dd2)} ${r.dd2.getFullYear()} (${wd(r.dd1)}-${wd(r.dd2)})${r.fest ? " · " + esc(r.fest) : ""}</option>`).join("");
   document.getElementById("rotMsg").textContent = "";
   renderRot();
 }
@@ -1228,7 +1229,7 @@ function perDates(){
   if(!dal || !al || al < dal) return null;
   const out = [];
   const coperte = new Set();
-  rows.filter(r => r.id === r.d1 || r.tipo === "infrasettimanale").forEach(r => { for(let d = r.dd1; d < r.dd2; d = addDays(d, 1)) coperte.add(ymdDash(d)); });
+  rows.filter(r => r.id === r.d1 || r.anticipo || r.tipo === "infrasettimanale").forEach(r => { for(let d = r.dd1; d < r.dd2; d = addDays(d, 1)) coperte.add(ymdDash(d)); });
   for(let d = parseD(dal); ymdDash(d) <= al && out.length < 130; d = addDays(d, 1))
     if((g === 0 || ((d.getDay() + 6) % 7) + 1 === g) && !coperte.has(ymdDash(d))) out.push(d);
   return out;
