@@ -55,9 +55,12 @@ object Push {
 class PushService : FirebaseMessagingService() {
     override fun onMessageReceived(msg: RemoteMessage) {
         val d = msg.data
-        val testo = d["testo"].orEmpty()
-        if (testo.isEmpty()) return
         val prefs = Prefs(applicationContext)
+        // Avviso personale: solo per il destinatario (gli altri telefoni lo ignorano).
+        val per = d["per"].orEmpty()
+        if (per.isNotEmpty() && per != prefs.me) return
+        val testo = d["testo"].orEmpty().ifEmpty { if (per.isNotEmpty()) d["testo_per"].orEmpty() else "" }
+        if (testo.isEmpty()) return
         val id = d["id"]?.toLongOrNull() ?: 0L
         if (d["topic"] != null && d["topic"] != Push.topicFor(prefs.code)) return
         if (id in 1..prefs.lastEvent) return // gia vista (o gia notificata dal controllo periodico)

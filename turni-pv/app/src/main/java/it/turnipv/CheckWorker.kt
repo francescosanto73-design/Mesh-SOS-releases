@@ -50,12 +50,19 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
             WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("check", ExistingPeriodicWorkPolicy.KEEP, req)
         }
 
-        /** Novita del registro del server: (id, autore, testo), dalla piu vecchia. */
-        fun eventsOf(state: JSONObject): List<Triple<Long, String, String>> {
-            val arr = state.optJSONArray("eventi") ?: return emptyList()
-            return (0 until arr.length()).map { arr.getJSONObject(it) }
-                .map { Triple(it.optLong("id"), it.optString("autore"), it.optString("testo")) }
-                .sortedBy { it.first }
+        /** Novita del registro del server: (id, autore, testo), dalla piu vecchia.
+         *  Con "me" aggiunge gli avvisi personali destinati a me (es. richiesta di restituzione di un turno). */
+        fun eventsOf(state: JSONObject, me: String? = null): List<Triple<Long, String, String>> {
+            val out = mutableListOf<Triple<Long, String, String>>()
+            state.optJSONArray("eventi")?.let { arr ->
+                for (i in 0 until arr.length()) arr.getJSONObject(i).let { out += Triple(it.optLong("id"), it.optString("autore"), it.optString("testo")) }
+            }
+            state.optJSONArray("avvisi")?.let { arr ->
+                for (i in 0 until arr.length()) arr.getJSONObject(i).let {
+                    if (me == null || (me.isNotEmpty() && it.optString("per") == me)) out += Triple(it.optLong("id"), it.optString("autore"), it.optString("testo"))
+                }
+            }
+            return out.sortedBy { it.first }
         }
 
         fun maxEvent(state: JSONObject): Long = eventsOf(state).maxOfOrNull { it.first } ?: 0L
@@ -127,8 +134,8 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
         /** Ogni cambiamento fatto da un altro (richieste, cambi, turni infrasettimanali, sequenza) -> notifica. */
         fun checkEvents(ctx: Context, prefs: Prefs, state: JSONObject) {
             if (!state.has("eventi")) return
-            val all = eventsOf(state)
-            val max = all.maxOfOrNull { it.first } ?: 0L
+            val all = eventsOf(state, prefs.me)
+            val max = maxEvent(state)
             val last = prefs.lastEvent
             if (last < 0) { prefs.lastEvent = max; return } // prima volta: niente storico
             val me = prefs.me

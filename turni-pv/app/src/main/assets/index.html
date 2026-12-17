@@ -190,6 +190,13 @@ details.sez > .in{padding:0 16px 16px;}
 .saldo:last-child{border-bottom:0;}
 .saldo .n{margin-left:auto; font-family:var(--mono); font-weight:700;}
 .saldo.mine{font-weight:700;}
+.tsaldi{margin-top:6px; display:flex; flex-direction:column; gap:4px;}
+.tsaldo{display:flex; align-items:center; gap:8px; font-size:.78rem; padding:4px 8px; border-radius:8px;}
+.tsaldo.deb{background:var(--warn-bg); color:var(--warn);}
+.tsaldo.cre{background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent);}
+.tsaldo .btn{margin-left:auto; padding:4px 10px; font-size:.74rem;}
+.tsaldo .st{margin-left:auto; font-size:.72rem; opacity:.85;}
+.rest-box{margin-top:6px; padding:8px; border-radius:8px; border:1px solid var(--accent); font-size:.8rem;}
 .ev{font-size:.8rem; padding:8px 0; border-bottom:1px solid var(--border);}
 .ev:last-child{border-bottom:0;}
 .ev .t{font-size:.68rem; color:var(--fg-muted); font-family:var(--mono);}
@@ -311,6 +318,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
 
     <div id="view-swap" hidden>
       <div class="swap-card" id="swapStatusCard"></div>
+      <div id="restList"></div>
       <div class="swap-card" id="saldiCard"></div>
       <h2 class="sec" style="margin-top:4px;">Richieste aperte</h2>
       <div id="swapOpenList"></div>
@@ -567,7 +575,11 @@ function effectiveCam(r){ const ov = overrides()[r.id]; return ov ? ov.newHolder
 function assignedPerson(r){ return effectiveCam(r) || r.tit || ""; }
 const isFree = r => !assignedPerson(r);
 const whoLabel = r => assignedPerson(r) || "Libero";
-const eventi = () => (state && state.eventi) || [];
+// Novita: quelle per tutti, piu gli avvisi personali destinati a me (o mandati da me).
+const eventi = () => [...((state && state.eventi) || []), ...((state && state.avvisi) || []).filter(e => me && (e.per === me || e.autore === me))]
+  .sort((a, b) => b.id - a.id);
+const restituzioni = () => (state && state.restituzioni) || [];
+const restAttesa = () => restituzioni().filter(q => q.stato === "attesa");
 const riserve = () => (state && state.riserve) || [];
 const nomeR = n => esc(n) + (riserve().includes(n) ? ` <span class="note">(riserva)</span>` : "");
 const maxEvento = () => eventi().reduce((m, e) => Math.max(m, e.id), 0);
@@ -717,6 +729,7 @@ function renderList(){
     }
     const sub = tagsFor(r, true);
     if(isToday) sub.unshift(`<span class="tag oggi">in corso</span>`);
+    const saldiHtml = saldiTurno(r, who, isPast, canAct);
     html += `
       <div class="card ${isToday?"is-today":""} ${isPast?"is-past":""} ${free?"is-libero":""}" data-i="${r.i}">
         <div class="date-block mono">${r.dd1.getDate()}-${r.dd2.getDate()}<span class="mo">${monthsOf(r)}</span><span class="wd">${wd(r.dd1)}-${wd(r.dd2)}</span></div>
@@ -725,6 +738,7 @@ function renderList(){
           ${sub.length ? `<div class="card-sub">${sub.join("")}</div>` : ""}
           ${r.motivo ? `<div class="req-note" style="border-left-color:var(--fg-muted)">${esc(r.motivo)}</div>` : ""}
           ${openReq && openReq.nota ? `<div class="req-note">${esc(openReq.from)}: “${esc(openReq.nota)}”</div>` : ""}
+          ${saldiHtml}
           ${actions.length ? `<div class="card-actions">${actions.join("")}</div>` : ""}
         </div>
       </div>`;
@@ -733,6 +747,54 @@ function renderList(){
   document.getElementById("btnMore").hidden = !rows.length;
   list.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onSwapAction));
   list.querySelectorAll("[data-gest]").forEach(b => b.addEventListener("click", onGestione));
+  bindRest(list);
+}
+
+/** Crediti e debiti di chi fa il turno, sui riquadri da oggi al 31/12; "Richiedi" sui miei crediti. */
+function saldiTurno(r, who, isPast, canAct){
+  if(!who || isPast || r.dd1.getFullYear() > today.getFullYear()) return "";
+  const saldi = (state && state.saldi) || [];
+  const turni = n => n === 1 ? "1 turno" : n + " turni";
+  const rq = restAttesa().find(q => q.shift_id === r.id);
+  const righe = [];
+  saldi.filter(s => s.deve === who).forEach(s => righe.push(`<div class="tsaldo deb">${personDot(s.a)}<span>Debito: ${turni(s.turni)} con ${esc(s.a)}</span></div>`));
+  saldi.filter(s => s.a === who).forEach(s => {
+    let azione = "";
+    if(me === who && !isAdm() && canAct){
+      const chiesti = restAttesa().filter(q => q.da === me && q.a === s.deve).length;
+      if(rq && rq.a === s.deve) azione = `<span class="st">richiesto</span><button class="btn quiet" data-rest="annulla" data-id="${esc(rq.id)}">Annulla</button>`;
+      else if(!rq && !openRequestFor(r.id) && chiesti < s.turni) azione = `<button class="btn primary" data-rest="chiedi" data-a="${esc(s.deve)}" data-id="${esc(r.id)}">Richiedi</button>`;
+      else if(chiesti >= s.turni) azione = `<span class="st">già richiesto</span>`;
+    }
+    righe.push(`<div class="tsaldo cre">${personDot(s.deve)}<span>Credito: ${turni(s.turni)} con ${esc(s.deve)}</span>${azione}</div>`);
+  });
+  let box = "";
+  if(rq && me && rq.a === me && canAct) box = `<div class="rest-box"><b>${esc(rq.da)}</b> ti chiede la restituzione: prendi tu questo turno?
+    <div class="card-actions" style="margin-top:6px"><button class="btn primary" data-rest="accetta" data-id="${esc(rq.id)}">Accetta</button>
+    <button class="btn" data-rest="rifiuta" data-id="${esc(rq.id)}">Rifiuta</button></div></div>`;
+  return (righe.length ? `<div class="tsaldi">${righe.join("")}</div>` : "") + box;
+}
+function bindRest(root){
+  root.querySelectorAll("[data-rest]").forEach(b => b.addEventListener("click", onRestituzione));
+}
+async function onRestituzione(e){
+  const b = e.currentTarget, az = b.dataset.rest, id = b.dataset.id;
+  let r;
+  if(az === "chiedi"){
+    const t = rowsById[id], a = b.dataset.a;
+    const quando = t ? `${wd(t.dd1)} ${fmtShort(t.dd1)} – ${wd(t.dd2)} ${fmtShort(t.dd2)}` : id;
+    if(!await ask(`Chiedere a ${a} la restituzione?`, `Solo ${a} riceverà la notifica, e potrà accettare o rifiutare. Se accetta, prende il tuo turno ${quando} e il suo debito con te scende di uno.`, {ok: "Richiedi"})) return;
+    b.disabled = true;
+    r = await api("POST", "/api/restituzioni", {by: me, a, shift_id: id});
+  } else {
+    const q = restituzioni().find(x => x.id === id);
+    if(az === "accetta" && !await ask("Accetti la restituzione?", `Prendi il turno ${q ? q.shift_label : ""} al posto di ${q ? q.da : ""}. Tutti riceveranno la notifica del cambio.`, {ok: "Accetto"})) return;
+    b.disabled = true;
+    r = await api("POST", `/api/restituzioni/${encodeURIComponent(id)}/${az}`, {by: me});
+  }
+  showToast(r.status === 200 ? ({chiedi: "Richiesta inviata.", annulla: "Richiesta ritirata.", accetta: "Fatto: il turno ora è tuo.", rifiuta: "Hai rifiutato la richiesta."})[az]
+    : ((r.data && r.data.error) || "Non riuscito."));
+  await refresh();
 }
 
 function renderSummary(){
@@ -777,7 +839,8 @@ function renderSwapTab(){
   const openList = requests().filter(q => q.status === "open");
   const histList = requests().filter(q => q.status !== "open").slice(0, 30);
   const badge = document.getElementById("swapBadge");
-  const n = me ? openList.filter(q => q.from !== me).length : openList.length;
+  const perMe = restAttesa().filter(q => me && (q.a === me || q.da === me));
+  const n = (me ? openList.filter(q => q.from !== me).length : openList.length) + perMe.filter(q => q.a === me).length;
   badge.hidden = n === 0; badge.textContent = n;
   const canAct = online !== false;
 
@@ -787,6 +850,15 @@ function renderSwapTab(){
     !canAct ? "Server non raggiungibile: richieste e accettazioni riprendono appena torna la connessione." :
     `Tocca <strong>"Chiedi il cambio"</strong> su un tuo turno, nel tab Calendario, e scrivi il motivo. Il primo che accetta se lo prende.`}</p>`;
 
+  const restEl = document.getElementById("restList");
+  restEl.innerHTML = perMe.length ? `<h2 class="sec">Restituzioni</h2>` + perMe.map(q => `
+    <div class="swap-card">
+      <div class="swap-top"><span class="swap-date mono">${esc(q.shift_label)}</span><span class="swap-status open">in attesa</span></div>
+      <div class="swap-who">${q.a === me ? `<b>${esc(q.da)}</b> ti chiede la restituzione: prendi tu il suo turno?` : `Hai chiesto a <b>${esc(q.a)}</b> di prendere questo tuo turno.`}</div>
+      ${canAct ? `<div class="card-actions">${q.a === me ? `<button class="btn primary" data-rest="accetta" data-id="${esc(q.id)}">Accetta</button><button class="btn" data-rest="rifiuta" data-id="${esc(q.id)}">Rifiuta</button>`
+        : `<button class="btn quiet" data-rest="annulla" data-id="${esc(q.id)}">Annulla</button>`}</div>` : ""}
+    </div>`).join("") : "";
+  bindRest(restEl);
   document.getElementById("swapOpenList").innerHTML = openList.length ? openList.map(q => `
     <div class="swap-card">
       <div class="swap-top"><span class="swap-date mono">${esc(q.shift_label)}</span><span class="swap-status open">aperta</span></div>
