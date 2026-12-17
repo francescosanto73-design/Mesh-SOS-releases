@@ -62,6 +62,7 @@ prende, cede o propone turni, vede il saldo dei cambi di tutti, e il nome "Ammin
 fa quel turno (es. "Debito: 1 turno con Graziella"). Accanto a un proprio credito c'è **Richiedi**: chiede a chi deve il
 turno di prendere quel turno. La richiesta arriva come notifica solo a quella persona (avviso personale), che accetta o
 rifiuta dal riquadro o dal tab Cambi; se accetta il turno passa a lei, il debito scende di uno e tutti ricevono la notifica.
+Crediti e debiti si azzerano ogni 1° gennaio (contano i cambi accettati dall'inizio dell'anno, ora italiana).
 
 **Persone di riserva.** Nelle impostazioni (sezione "Persone di riserva") l'amministratore aggiunge chi non è nella
 sequenza ma all'occorrenza copre un turno: può sceglierla come profilo, prendere turni liberi e accettare cambi, e chi

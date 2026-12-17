@@ -390,7 +390,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <div class="msg" id="propAdmMsg"></div>
     </div></details></div>
     <div id="saldiBox" hidden><details class="sez"><summary>Crediti e debiti di tutti</summary><div class="in">
-      <p class="note">Bilancio di ognuno con i cambi accettati: <strong>+</strong> = turni che gli altri gli devono, <strong>−</strong> = turni che deve agli altri.</p>
+      <p class="note">Bilancio di ognuno con i cambi accettati dal 1° gennaio (ogni anno si riparte da zero): <strong>+</strong> = turni che gli altri gli devono, <strong>−</strong> = turni che deve agli altri.</p>
       <div class="per" id="bilList"></div>
       <p class="note" style="margin-top:14px"><strong>Chi deve a chi</strong></p>
       <div class="per" id="bilPairs"></div>
@@ -883,7 +883,7 @@ function renderSwapTab(){
     <div class="saldo ${mio(s) ? "mine" : ""}">${personDot(s.deve)}<span>${s.deve === me ? "Tu devi" : esc(s.deve) + " deve"}
       ${s.turni === 1 ? "un turno" : s.turni + " turni"} a ${s.a === me ? "te" : esc(s.a)}</span><span class="n">${s.turni}</span></div>`).join("")
     : `<p class="note">${isAdm() ? "Tutti in pari: nessuno deve turni a nessuno." : me ? "Sei in pari: non devi turni a nessuno e nessuno ne deve a te." : "Scegli chi sei, in alto, per vedere il tuo saldo."}</p>`) +
-    `<p class="note" style="margin-top:8px">Ogni cambio accettato: chi cede il turno ne deve uno a chi lo prende. Un cambio in senso opposto tra le stesse due persone azzera il debito. Se il turno lo prende una persona di riserva non nasce nessun debito.</p>`;
+    `<p class="note" style="margin-top:8px">Ogni cambio accettato: chi cede il turno ne deve uno a chi lo prende. Un cambio in senso opposto tra le stesse due persone azzera il debito. Se il turno lo prende una persona di riserva non nasce nessun debito. Crediti e debiti si azzerano ogni 1° gennaio.</p>`;
   const ev = eventi();
   document.getElementById("eventiList").innerHTML = ev.length ? ev.slice(0, 25).map(e => `
     <div class="ev"><div class="t">${new Date(e.ts).toLocaleString("it-IT", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}</div>${esc(e.testo)}</div>`).join("")
