@@ -525,7 +525,7 @@ async function setRotazione(db, body) {
 // ------------------------------------------------------------------ turni infrasettimanali
 
 /** Aggiunge un periodo: un turno per ogni notte da "dal" ad "al" (giorno 0), oppure solo le notti di un giorno
- *  della settimana (1=lun ... 7=dom). Ogni turno va dalla sera di quel giorno al giorno dopo. */
+ *  della settimana (1=lun ... 7=dom). Ogni turno va dalle 12:00 di quel giorno alle 20:00 del giorno dopo. */
 async function addPeriodo(db, body) {
   const who = String(body.by ?? "");
   const segs = await segmenti(db);
@@ -561,8 +561,8 @@ async function addPeriodo(db, body) {
     db.prepare("INSERT OR IGNORE INTO extra_turni(id, periodo, d1, d2, titolare) VALUES(?, ?, ?, ?, ?)")
       .bind("x" + d1, pid, d1, ymd(addDays(toDate(d1), 1)), ordine.length ? ordine[i % ordine.length] : null)));
   const g = giorno ? `${GIORNI[giorno]}-${GIORNI[giorno % 7 + 1]}` : "ogni notte";
-  const fine = ymd(addDays(toDate(al), 1)); // mattina dopo l'ultima notte
-  stmts.push(db.prepare(BUMP), evento(db, who, `${date.length === 1 ? "Aggiunto 1 turno infrasettimanale" : `Aggiunti ${date.length} turni infrasettimanali`} (${g}) dalla sera del ${labelFor(dal, dal).split("-")[0]} alla mattina del ${labelFor(fine, fine).split("-")[0]}` +
+  const fine = ymd(addDays(toDate(al), 1)); // giorno in cui finisce l'ultimo turno (alle 20:00)
+  stmts.push(db.prepare(BUMP), evento(db, who, `${date.length === 1 ? "Aggiunto 1 turno infrasettimanale" : `Aggiunti ${date.length} turni infrasettimanali`} (${g}) dal mattino del ${labelFor(dal, dal).split("-")[0]} alla sera del ${labelFor(fine, fine).split("-")[0]}` +
     (ordine.length ? `, a rotazione: ${ordine.join(", ")}` : ": sono liberi, chi può se ne prenda uno o più") + (nota ? `. Motivo: ${nota}` : "")));
   await db.batch(stmts);
   return { ok: true, id: pid, turni: date.length };
@@ -582,7 +582,7 @@ async function delPeriodo(db, pid, body) {
     db.prepare("DELETE FROM periodi WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM extra_turni WHERE periodo = ?1)").bind(pid),
     db.prepare(BUMP),
   ]);
-  await evento(db, who, `Tolti ${del.meta.changes} turni infrasettimanali del periodo dalla sera del ${labelFor(p.dal, p.dal).split("-")[0]} alla mattina del ${labelFor(ymd(addDays(toDate(p.al), 1)), ymd(addDays(toDate(p.al), 1))).split("-")[0]}`).run();
+  await evento(db, who, `Tolti ${del.meta.changes} turni infrasettimanali del periodo dal mattino del ${labelFor(p.dal, p.dal).split("-")[0]} alla sera del ${labelFor(ymd(addDays(toDate(p.al), 1)), ymd(addDays(toDate(p.al), 1))).split("-")[0]}`).run();
   return { ok: true, tolti: del.meta.changes };
 }
 
