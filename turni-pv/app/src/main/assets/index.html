@@ -168,6 +168,7 @@ details.sez > .in{padding:0 16px 16px;}
 #dlg .box{background:var(--surface); color:var(--fg); border-radius:14px; padding:18px; width:100%; max-width:460px; box-shadow:var(--shadow);}
 #dlg h3{margin:0 0 6px; font-size:1rem;}
 #dlg textarea{width:100%; min-height:90px; font:500 .92rem var(--sans); padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--fg); margin-top:10px; resize:vertical;}
+#dlg select{width:100%; font:600 .95rem var(--sans); padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--fg); margin-top:10px;}
 #dlg input{width:100%; font:500 1rem var(--sans); padding:11px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--fg); margin-top:10px;}
 #dlg .row{display:flex; gap:8px; justify-content:flex-end; margin-top:12px;}
 #dlg .msg{font-size:.8rem; color:var(--err); min-height:1.1em; margin-top:6px;}
@@ -345,7 +346,8 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
     </div>
     <div id="profBox" hidden>
       <p class="note" style="margin-top:16px"><strong>Profilo di questo telefono</strong>: <span id="profName"></span></p>
-      <div class="row"><button class="btn" id="btnProf">Cambia profilo</button></div>
+      <div class="row"><button class="btn" id="btnProf">Cambia profilo</button>
+        <button class="btn quiet" id="btnDimentica" hidden>Dimentica il codice su questo telefono</button></div>
     </div>
     <div id="invitoBox" hidden>
       <p class="note" style="margin-top:16px"><strong>Link di invito</strong>: mandalo nel gruppo di famiglia. Chi lo apre scarica l'app
@@ -418,6 +420,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
   <div class="box">
     <h3 id="dlgTitle"></h3>
     <p class="note" id="dlgText"></p>
+    <select id="dlgSel" hidden></select>
     <textarea id="dlgInput" maxlength="300" hidden></textarea>
     <input id="dlgPass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>
     <div class="count" id="dlgCount" hidden></div>
@@ -523,7 +526,19 @@ let updateInfo = null;
 const today = new Date(); today.setHours(0,0,0,0);
 const isAdm = () => me === ADMIN;
 // Sul telefono dell'amministratore il codice resta salvato: impostazioni e approvazioni non lo chiedono piu.
-if(isAdm()) adminMem = localStorage.getItem("turnipv_admin") || null;
+// Vale anche per chi fa turni e gestisce il calendario (es. Graziella), se ha scelto di ricordarlo.
+adminMem = localStorage.getItem("turnipv_admin") || null;
+/** Chi ha il codice delle impostazioni (salvato o inserito ora) gestisce i turni di tutti dal calendario. */
+const gestore = () => !!adminMem;
+const codiceRicordato = () => !!localStorage.getItem("turnipv_admin");
+async function offriRicorda(code){
+  if(isAdm() || codiceRicordato()) return;
+  const okk = await ask("Ricordare il codice su questo telefono?",
+    "Così da questo telefono gestisci i turni di tutti (cambi e assegnazioni) direttamente dal calendario, senza reinserire il codice. Fallo solo sul tuo telefono.",
+    {ok: "Sì, ricorda", no: "No"});
+  if(okk){ try{ localStorage.setItem("turnipv_admin", code); }catch(e){} showToast("Codice ricordato: puoi gestire i turni dal calendario."); }
+  renderAll();
+}
 function dimenticaAdmin(){ adminMem = null; try{ localStorage.removeItem("turnipv_admin"); }catch(e){} }
 
 try{
@@ -682,6 +697,11 @@ function renderList(){
       if(openReq && openReq.from === me) actions.push(`<button class="btn quiet" data-action="cancel" data-id="${esc(openReq.id)}">Annulla richiesta</button>`);
       if(openReq && openReq.from !== me) actions.push(`<button class="btn primary" data-action="accept" data-id="${esc(openReq.id)}">Prendi tu questo turno</button>`);
     }
+    // Gestione (amministratore o chi ha il codice): cambi e assegnazioni per tutti, anche turni degli ultimi 60 giorni.
+    if(gestore() && canAct && r.dd2 >= addDays(today, -60)){
+      if(free && r.tipo === "infrasettimanale") actions.push(`<button class="btn" data-gest="assegna" data-id="${esc(r.id)}">Assegna a…</button>`);
+      else if(!free) actions.push(`<button class="btn" data-gest="cambio" data-id="${esc(r.id)}">Cambia chi lo fa</button>`);
+    }
     const sub = tagsFor(r, true);
     if(isToday) sub.unshift(`<span class="tag oggi">in corso</span>`);
     html += `
@@ -699,6 +719,7 @@ function renderList(){
   list.innerHTML = html;
   document.getElementById("btnMore").hidden = !rows.length;
   list.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onSwapAction));
+  list.querySelectorAll("[data-gest]").forEach(b => b.addEventListener("click", onGestione));
 }
 
 function renderSummary(){
@@ -852,7 +873,7 @@ async function codiceAdmin(){
   const code = await ask("Solo l'amministratore", "Inserisci il codice delle impostazioni per approvare.", {password: true, ok: "Conferma"});
   if(code === null) return null;
   const r = await api("POST", "/api/admin", {admin: code});
-  if(r.status === 200){ adminMem = code; return code; }
+  if(r.status === 200){ adminMem = code; await offriRicorda(code); return code; }
   showToast(r.status === 0 ? "Server non raggiungibile." : ((r.data && r.data.error) || "Codice errato."));
   return null;
 }
@@ -922,6 +943,29 @@ async function onSwapAction(e){
   } else {
     showToast((r && r.data && r.data.error) || "Operazione non riuscita. Riprova.");
   }
+  await refresh();
+}
+
+/** Cambio o assegnazione decisi da chi gestisce i turni. */
+async function onGestione(e){
+  const btn = e.currentTarget, id = btn.dataset.id, t = rowsById[id];
+  if(!t) return;
+  const chi = assignedPerson(t), quando = `${wd(t.dd1)} ${fmtShort(t.dd1)} – ${wd(t.dd2)} ${fmtShort(t.dd2)}`;
+  const persone = ((state && state.persone) || []).filter(p => p !== chi);
+  const cambio = btn.dataset.gest === "cambio";
+  const v = await ask(cambio ? "Cambia chi fa il turno" : "Assegna il turno",
+    cambio ? `Turno ${quando}, ora di ${chi}. A chi passa? Conta nel saldo dei cambi: ${chi} ne dovrà uno a chi lo prende.`
+           : `Turno infrasettimanale ${quando}, ora libero. A chi lo assegni?`,
+    {select: persone, input: cambio, optional: true, placeholder: "Commento (facoltativo)", ok: cambio ? "Registra il cambio" : "Assegna"});
+  if(!v) return;
+  btn.disabled = true;
+  const code = adminMem;
+  const r = cambio
+    ? await api("POST", `/api/turni/${encodeURIComponent(id)}/cambio`, {nuovo: v.scelta, nota: v.nota, by: me || ADMIN, admin: code})
+    : await api("POST", `/api/turni/${encodeURIComponent(id)}/assegna`, {titolare: v.scelta, by: me || ADMIN, admin: code});
+  if(r.status === 403) dimenticaAdmin();
+  showToast(r.status === 200 ? (cambio ? `Cambio registrato: il turno ora è di ${v.scelta}.` : `Turno assegnato a ${v.scelta}.`)
+    : r.status === 403 ? "Codice delle impostazioni non più valido: inseriscilo di nuovo." : ((r.data && r.data.error) || "Non riuscito."));
   await refresh();
 }
 
@@ -998,7 +1042,12 @@ function ask(title, text, opts){
   document.getElementById("dlgTitle").textContent = title;
   document.getElementById("dlgText").textContent = text;
   document.getElementById("dlgOk").textContent = opts.ok || "Conferma";
+  document.getElementById("dlgNo").textContent = opts.no || "Annulla";
+  const sel = document.getElementById("dlgSel");
+  sel.hidden = !opts.select;
+  if(opts.select) sel.innerHTML = `<option value="">— scegli —</option>` + opts.select.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
   inp.hidden = cnt.hidden = !opts.input; inp.value = ""; msg.textContent = "";
+  inp.placeholder = opts.placeholder || "";
   const upd = () => { cnt.textContent = `${inp.value.length}/300`; if(inp.value.trim()) msg.textContent = ""; }; upd();
   inp.oninput = upd;
   dlg.hidden = false;
@@ -1009,9 +1058,13 @@ function ask(title, text, opts){
     document.getElementById("dlgNo").onclick = () => close(null);
     document.getElementById("dlgOk").onclick = () => {
       if(opts.password){ const v = pass.value.trim(); if(!v){ msg.textContent = "Scrivi il codice."; pass.focus(); return; } return close(v); }
+      if(opts.select){
+        if(!sel.value){ msg.textContent = "Scegli una persona."; sel.focus(); return; }
+        return close({scelta: sel.value, nota: inp.value.trim()});
+      }
       if(!opts.input) return close(true);
       const v = inp.value.trim();
-      if(!v){ msg.textContent = "Il commento e obbligatorio."; inp.focus(); return; }
+      if(!v && !opts.optional){ msg.textContent = "Il commento e obbligatorio."; inp.focus(); return; }
       close(v);
     };
   });
@@ -1046,6 +1099,7 @@ function openSetup(first, msg){
   document.getElementById("invitoBox").hidden = !(cfgOk() && adminCode);
   document.getElementById("profBox").hidden = !(cfgOk() && adminCode);
   document.getElementById("profName").textContent = me || "nessuno";
+  document.getElementById("btnDimentica").hidden = isAdm() || !codiceRicordato();
   document.getElementById("inServer").value = cfg.server || "";
   document.getElementById("inCode").value = cfg.code || "";
   // Prima installazione: l'indirizzo del server e gia nell'app, basta il codice gruppo.
@@ -1262,10 +1316,13 @@ document.getElementById("btnProf").addEventListener("click", async () => {
   if(!okk) return;
   dimenticaAdmin(); setProfilo(""); closeSetup(); showToast("Scegli chi sei, in alto.");
 });
+document.getElementById("btnDimentica").addEventListener("click", () => {
+  dimenticaAdmin(); closeSetup(); renderAll(); showToast("Codice dimenticato: questo telefono non gestisce più i turni.");
+});
 function closeSetup(){ document.getElementById("setup").hidden = true; adminCode = null; }
 document.getElementById("btnSettings").addEventListener("click", async () => {
   if(!cfgOk()){ openSetup(true); return; }
-  if(isAdm() && adminMem){
+  if(adminMem){
     const r = await api("POST", "/api/admin", {admin: adminMem});
     if(r.status === 200){ adminCode = adminMem; openSetup(false); return; }
     if(r.status === 403) dimenticaAdmin();
@@ -1274,7 +1331,12 @@ document.getElementById("btnSettings").addEventListener("click", async () => {
   const code = await ask("Impostazioni", "Inserisci il codice delle impostazioni.", {password: true, ok: "Entra"});
   if(code === null) return;
   const r = await api("POST", "/api/admin", {admin: code});
-  if(r.status === 200){ adminCode = adminMem = code; if(isAdm()) try{ localStorage.setItem("turnipv_admin", code); }catch(e){} openSetup(false); }
+  if(r.status === 200){
+    adminCode = adminMem = code;
+    if(isAdm()) try{ localStorage.setItem("turnipv_admin", code); }catch(e){}
+    else await offriRicorda(code);
+    openSetup(false);
+  }
   else showToast(r.status === 0 ? "Server non raggiungibile." : ((r.data && r.data.error) || "Codice errato."));
 });
 document.getElementById("btnCloseSetup").addEventListener("click", closeSetup);

@@ -58,6 +58,12 @@ Chi gestisce il calendario senza fare turni sceglie in "Tu sei" il profilo **Amm
 impostazioni, che su quel telefono resta salvato (impostazioni e approvazioni non lo chiedono più). L'amministratore non
 prende, cede o propone turni, vede il saldo dei cambi di tutti, e il nome "Amministratore" non può entrare nella sequenza.
 
+**Gestione dei turni dal calendario.** Chi ha il codice delle impostazioni (il profilo Amministratore, oppure una persona
+che lo inserisce e sceglie "ricorda su questo telefono", es. chi gestisce il calendario per tutti) vede su ogni turno
+"Cambia chi lo fa" (registra un cambio già deciso: conta nel saldo e chiude un'eventuale richiesta aperta) e, sui turni
+infrasettimanali liberi, "Assegna a…". Vale anche per i turni degli ultimi 60 giorni. Il codice si toglie dal telefono
+con "Dimentica il codice su questo telefono" (impostazioni, Collegamento).
+
 ## Turni infrasettimanali, saldo dei cambi, novità (server Cloudflare)
 
 - **Turni infrasettimanali**: nelle impostazioni (protette dal codice) si aggiunge un periodo, un giorno della settimana

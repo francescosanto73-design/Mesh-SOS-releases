@@ -291,6 +291,45 @@ async function acceptRequest(db, rid, body) {
   throw new ApiError(409, "Non puoi accettare la tua richiesta");
 }
 
+/** Chi gestisce i turni (con il codice delle impostazioni) registra un cambio gia deciso: il turno passa a "nuovo".
+ *  Conta nel saldo come un cambio accettato; un'eventuale richiesta aperta su quel turno viene chiusa. */
+async function cambioGestore(db, id, body) {
+  const who = String(body.by ?? "") || ADMIN, nuovo = String(body.nuovo ?? "");
+  const nota = String(body.nota ?? "").trim().replace(/\s+/g, " ");
+  if (nota.length > MAX_NOTA) throw new ApiError(400, `Commento troppo lungo (massimo ${MAX_NOTA} caratteri)`);
+  const segs = await segmenti(db);
+  if (!isPerson(segs, nuovo)) throw new ApiError(400, "Scegli a chi passa il turno");
+  const t = await turnoDi(db, segs, id);
+  if (!t) throw new ApiError(404, "Turno inesistente");
+  if (t.d2 < ymd(addDays(toDate(oggi()), -60))) throw new ApiError(409, "Si possono correggere solo i turni degli ultimi 60 giorni");
+  if (t.libero) throw new ApiError(409, "Il turno e libero: assegnalo invece di cambiarlo");
+  const ov = await db.prepare("SELECT new_holder FROM overrides WHERE shift_id = ?").bind(id).first();
+  const prima = ov ? ov.new_holder : t.tit;
+  if (!prima) throw new ApiError(409, "Il turno non ha un titolare");
+  if (prima === nuovo) throw new ApiError(409, `Il turno e gia di ${nuovo}`);
+  const aperta = await db.prepare("SELECT * FROM requests WHERE shift_id = ? AND status = 'open'").bind(id).first();
+  const now = Date.now(), lab = labelFor(t.d1, t.d2);
+  const usaAperta = aperta && aperta.from_name === prima;
+  const rid = usaAperta ? aperta.id : newId();
+  const stmts = [];
+  if (aperta && !usaAperta) stmts.push(db.prepare("UPDATE requests SET status = 'cancelled', cancelled_at = ?2 WHERE id = ?1 AND status = 'open'").bind(aperta.id, now));
+  if (usaAperta) {
+    stmts.push(db.prepare("UPDATE requests SET status = 'accepted', accepted_by = ?2, accepted_at = ?3 WHERE id = ?1").bind(rid, nuovo, now));
+  } else {
+    stmts.push(db.prepare(`INSERT INTO requests(id, shift_id, shift_label, mese, from_name, status, created_at, accepted_by, accepted_at)
+      VALUES(?1, ?2, ?3, ?4, ?5, 'accepted', ?6, ?7, ?6)`).bind(rid, id, lab, t.mese, prima, now, nuovo));
+    if (nota) stmts.push(db.prepare("INSERT INTO note_richieste(request_id, testo) VALUES(?, ?)").bind(rid, nota));
+  }
+  stmts.push(
+    db.prepare("INSERT OR REPLACE INTO overrides(shift_id, original_holder, new_holder, from_request) VALUES(?, ?, ?, ?)").bind(id, prima, nuovo, rid),
+    db.prepare(BUMP),
+    evento(db, who, `${who === ADMIN ? "L'amministratore" : who} ha registrato un cambio: il turno ${lab} passa da ${prima} a ${nuovo}` +
+      (nota ? `: \u201C${nota}\u201D` : "")),
+  );
+  await db.batch(stmts);
+  return { ok: true, prima, nuovo };
+}
+
 // ------------------------------------------------------------------ sequenza dei turni
 
 async function setRotazione(db, body) {
@@ -609,6 +648,8 @@ async function route(req, env) {
         if (path === "/api/periodi") { await checkAdmin(env, body); return json(200, await addPeriodo(env.DB, body)); }
         let mm = path.match(/^\/api\/periodi\/([A-Za-z0-9_-]{1,64})\/elimina$/);
         if (mm) { await checkAdmin(env, body); return json(200, await delPeriodo(env.DB, mm[1], body)); }
+        mm = path.match(/^\/api\/turni\/(x?\d{4}-\d{2}-\d{2})\/cambio$/);
+        if (mm) { await checkAdmin(env, body); return json(200, await cambioGestore(env.DB, mm[1], body)); }
         mm = path.match(/^\/api\/turni\/(x\d{4}-\d{2}-\d{2})\/(prendi|assegna)$/);
         if (mm && mm[2] === "prendi") return json(200, await prendiTurno(env.DB, mm[1], body));
         if (mm) { await checkAdmin(env, body); return json(200, await assegnaTurno(env.DB, mm[1], body)); }
