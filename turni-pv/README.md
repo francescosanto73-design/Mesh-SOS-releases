@@ -58,6 +58,10 @@ Chi gestisce il calendario senza fare turni sceglie in "Tu sei" il profilo **Amm
 impostazioni, che su quel telefono resta salvato (impostazioni e approvazioni non lo chiedono più). L'amministratore non
 prende, cede o propone turni, vede il saldo dei cambi di tutti, e il nome "Amministratore" non può entrare nella sequenza.
 
+**Persone di riserva.** Nelle impostazioni (sezione "Persone di riserva") l'amministratore aggiunge chi non è nella
+sequenza ma all'occorrenza copre un turno: può sceglierla come profilo, prendere turni liberi e accettare cambi, e chi
+gestisce i turni può passarle un turno. Nel riepilogo compare solo negli anni in cui ha turni.
+
 **Gestione dei turni dal calendario.** Chi ha il codice delle impostazioni (il profilo Amministratore, oppure una persona
 che lo inserisce e sceglie "ricorda su questo telefono", es. chi gestisce il calendario per tutti) vede su ogni turno
 "Cambia chi lo fa" (registra un cambio già deciso: conta nel saldo e chiude un'eventuale richiesta aperta) e, sui turni

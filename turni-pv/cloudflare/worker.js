@@ -109,8 +109,19 @@ const quando = (t) => labelFor(t.d1, t.d2);
 // ------------------------------------------------------------------ sequenza e turni
 
 async function segmenti(db) {
-  const { results } = await db.prepare("SELECT dal, ordine FROM rotazione ORDER BY dal").all();
-  return results.map((r) => ({ dal: r.dal, ordine: JSON.parse(r.ordine) }));
+  const [rot, ris] = await db.batch([
+    db.prepare("SELECT dal, ordine FROM rotazione ORDER BY dal"),
+    db.prepare("SELECT nome FROM riserve ORDER BY creato_il, nome"),
+  ]);
+  const segs = rot.results.map((r) => ({ dal: r.dal, ordine: JSON.parse(r.ordine) }));
+  segs.riserve = ris.results.map((r) => r.nome); // persone di riserva: fuori dalla sequenza
+  return segs;
+}
+/** Chi puo avere turni: la sequenza in vigore piu le persone di riserva. */
+function tuttiDa(segs, giorno) {
+  const out = personeDa(segs, giorno);
+  for (const n of segs.riserve || []) if (!out.includes(n)) out.push(n);
+  return out;
 }
 
 /** Persone della sequenza in vigore oggi e di quelle già programmate dopo (l'ultima per prima). */
@@ -176,7 +187,8 @@ async function getState(db, url) {
   }
   return {
     rev: parseInt(rev.results[0]?.v || "1", 10),
-    persone: personeDa(segs, giorno),
+    persone: tuttiDa(segs, giorno),
+    riserve: (segs.riserve || []).filter((n) => !personeDa(segs, giorno).includes(n)),
     rotazione: segs,
     oggi: giorno,
     fino,
@@ -211,7 +223,7 @@ function calcolaSaldi(rows) {
   return out.sort((x, y) => y.turni - x.turni);
 }
 
-const isPerson = (segs, name) => !!name && personeDa(segs, oggi()).includes(name);
+const isPerson = (segs, name) => !!name && tuttiDa(segs, oggi()).includes(name);
 
 // ------------------------------------------------------------------ richieste di cambio
 
@@ -332,6 +344,30 @@ async function cambioGestore(db, id, body) {
 
 // ------------------------------------------------------------------ sequenza dei turni
 
+/** Amministratore: aggiunge o toglie una persona di riserva (non entra nella sequenza). */
+async function setRiserva(db, body) {
+  const who = String(body.by ?? "") || ADMIN, azione = String(body.azione ?? "");
+  const nome = String(body.nome ?? "").trim().replace(/\s+/g, " ");
+  const segs = await segmenti(db);
+  if (azione === "togli") {
+    const del = await db.prepare("DELETE FROM riserve WHERE nome = ?").bind(nome).run();
+    if (!del.meta.changes) throw new ApiError(404, "Non e tra le persone di riserva");
+    await db.batch([db.prepare(BUMP), evento(db, who, `${nome} non e piu tra le persone di riserva`)]);
+    return { ok: true };
+  }
+  if (azione !== "aggiungi") throw new ApiError(400, "Azione non valida");
+  if (!NOME.test(nome)) throw new ApiError(400, "Nome non valido (solo lettere, massimo 30 caratteri)");
+  if (nome.toLowerCase() === ADMIN.toLowerCase()) throw new ApiError(400, `"${ADMIN}" e un profilo riservato`);
+  if (tuttiDa(segs, oggi()).some((n) => n.toLowerCase() === nome.toLowerCase())) throw new ApiError(409, `${nome} c'e gia`);
+  if ((segs.riserve || []).length >= 12) throw new ApiError(400, "Massimo 12 persone di riserva");
+  await db.batch([
+    db.prepare("INSERT INTO riserve(nome, creato_da, creato_il) VALUES(?, ?, ?)").bind(nome, who, Date.now()),
+    db.prepare(BUMP),
+    evento(db, who, `${nome} e tra le persone di riserva: non e nella sequenza, ma puo coprire turni`),
+  ]);
+  return { ok: true };
+}
+
 async function setRotazione(db, body) {
   const who = String(body.by ?? "");
   const dal = String(body.dal ?? "");
@@ -362,7 +398,7 @@ async function setRotazione(db, body) {
 async function addPeriodo(db, body) {
   const who = String(body.by ?? "");
   const segs = await segmenti(db);
-  const persone = personeDa(segs, oggi());
+  const persone = tuttiDa(segs, oggi()); // anche le persone di riserva, se scelte
   const dal = String(body.dal ?? ""), al = String(body.al ?? ""), giorno = Number(body.giorno);
   const nota = String(body.nota ?? "").trim().replace(/\s+/g, " ");
   if (!nota) throw new ApiError(400, "Scrivi la motivazione del periodo");
@@ -374,7 +410,7 @@ async function addPeriodo(db, body) {
   if (al > ymd(addDays(toDate(dal), 366))) throw new ApiError(400, "Periodo troppo lungo (massimo un anno)");
   if (!(Number.isInteger(giorno) && giorno >= 0 && giorno <= 7)) throw new ApiError(400, "Giorno non valido");
   const modo = body.assegnazione === "rotazione" ? "rotazione" : "liberi";
-  const ordine = modo === "rotazione" ? (Array.isArray(body.ordine) && body.ordine.length ? body.ordine.map(String) : persone) : [];
+  const ordine = modo === "rotazione" ? (Array.isArray(body.ordine) && body.ordine.length ? body.ordine.map(String) : personeDa(segs, oggi())) : [];
   if (ordine.some((n) => !persone.includes(n))) throw new ApiError(400, "Nella rotazione c'e un nome che non e nella sequenza");
   // Niente doppioni: si salta un giorno gia coperto da un turno del calendario (weekend o festivo).
   const coperti = new Set();
@@ -645,6 +681,7 @@ async function route(req, env) {
         if (path === "/api/requests") return json(200, await createRequest(env.DB, body));
         if (path === "/api/admin") { await checkAdmin(env, body); return json(200, { ok: true }); }
         if (path === "/api/rotazione") { await checkAdmin(env, body); return json(200, await setRotazione(env.DB, body)); }
+        if (path === "/api/riserve") { await checkAdmin(env, body); return json(200, await setRiserva(env.DB, body)); }
         if (path === "/api/periodi") { await checkAdmin(env, body); return json(200, await addPeriodo(env.DB, body)); }
         let mm = path.match(/^\/api\/periodi\/([A-Za-z0-9_-]{1,64})\/elimina$/);
         if (mm) { await checkAdmin(env, body); return json(200, await delPeriodo(env.DB, mm[1], body)); }

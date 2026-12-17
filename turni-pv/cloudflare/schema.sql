@@ -30,3 +30,5 @@ CREATE INDEX IF NOT EXISTS proposte_d1 ON proposte(d1);
 -- Registro delle novità: ogni cambiamento, per le notifiche a tutti.
 CREATE TABLE IF NOT EXISTS eventi(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, autore TEXT, testo TEXT NOT NULL);
 INSERT OR IGNORE INTO meta(k, v) SELECT 'push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM eventi;
+-- Persone di riserva: non sono nella sequenza, ma possono coprire turni (cambi, turni liberi, assegnazioni).
+CREATE TABLE IF NOT EXISTS riserve(nome TEXT PRIMARY KEY, creato_da TEXT, creato_il INTEGER);
