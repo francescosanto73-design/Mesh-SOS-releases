@@ -179,8 +179,8 @@ details.sez > .in{padding:0 16px 16px;}
 .rot-item .n{font-weight:700; width:22px; color:var(--fg-muted); font-family:var(--mono);}
 .rot-item .nm{flex:1; font-weight:600;}
 .rot-item .btn{padding:5px 9px;}
-#rotAdd{display:flex; gap:6px; margin-top:8px;}
-#rotAdd input{flex:1;}
+#rotAdd, #risAdd{display:flex; gap:6px; margin-top:8px;}
+#rotAdd input, #risAdd input{flex:1;}
 #setup select{width:100%; font:500 .92rem var(--sans); padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--fg);}
 .tag.infra{background:var(--surface-2); color:var(--fg); border:1px solid var(--border);}
 .tag.libero{background:var(--warn-bg); color:var(--warn); border:1px dashed var(--warn);}
@@ -366,6 +366,13 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <p class="note" id="rotPreview" style="margin-top:8px"></p>
       <div class="row"><button class="btn primary" id="btnRotSave">Salva sequenza</button></div>
       <div class="msg" id="rotMsg"></div>
+    </div></details></div>
+    <div id="risBox" hidden><details class="sez"><summary>Persone di riserva</summary><div class="in">
+      <p class="note">Non sono nella sequenza, ma all'occorrenza coprono un turno: possono scegliersi come profilo, prendere
+        turni liberi e accettare cambi, e chi gestisce i turni può passare loro un turno con "Cambia chi lo fa".</p>
+      <div id="risList" style="margin-top:10px"></div>
+      <div id="risAdd" class="row"><input id="risNew" placeholder="Nome" autocapitalize="words" maxlength="30"><button class="btn" id="btnRisAdd">Aggiungi</button></div>
+      <div class="msg" id="risMsg"></div>
     </div></details></div>
     <div id="propBox" hidden><details class="sez" id="sezPropAdm"><summary>Turni da approvare<span class="badge-in" id="propAdmCount"></span></summary><div class="in">
       <p class="note">Turni che qualcuno chiede di aggiungere (es. si e fermato un giorno in piu). Approvati, entrano nel calendario a suo nome.</p>
@@ -558,6 +565,8 @@ function assignedPerson(r){ return effectiveCam(r) || r.tit || ""; }
 const isFree = r => !assignedPerson(r);
 const whoLabel = r => assignedPerson(r) || "Libero";
 const eventi = () => (state && state.eventi) || [];
+const riserve = () => (state && state.riserve) || [];
+const nomeR = n => esc(n) + (riserve().includes(n) ? ` <span class="note">(riserva)</span>` : "");
 const maxEvento = () => eventi().reduce((m, e) => Math.max(m, e.id), 0);
 function openRequestFor(id){ return requests().find(q => q.shift_id === id && q.status === "open"); }
 
@@ -619,7 +628,7 @@ function renderWhoami(){
   // Il profilo si sceglie una volta sola: poi resta fisso (lo puo cambiare solo l'amministratore dalle impostazioni).
   sel.hidden = !!me; name.hidden = !me;
   if(me){ name.innerHTML = isAdm() ? `<span class="adm-ico">&#9881;</span>${ADMIN}` : personDot(me) + esc(me); return; }
-  sel.innerHTML = `<option value="">— scegli chi sei —</option>` + people.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("")
+  sel.innerHTML = `<option value="">— scegli chi sei —</option>` + people.map(p => `<option value="${esc(p)}">${esc(p)}${riserve().includes(p) ? " (riserva)" : ""}</option>`).join("")
     + `<option value="${ADMIN}">${ADMIN} (non fa turni)</option>`;
   sel.value = "";
 }
@@ -738,7 +747,8 @@ function renderSummary(){
   inYear.forEach(r => { const p = assignedPerson(r) || "Liberi"; const bag = r.dd2 < today ? done : todo; bag[p] = (bag[p] || 0) + 1; });
   // Le persone della sequenza, piu chi ha fatto turni in quell'anno e non c'e piu (cosi i totali tornano).
   // Solo le persone della sequenza attuale (chi non c'e piu, es. Vittoria, non compare), piu i turni liberi.
-  const all = [...names];
+  // Le persone di riserva compaiono solo se in quell'anno hanno turni.
+  const all = names.filter(n => !riserve().includes(n) || done[n] || todo[n]);
   if(done.Liberi || todo.Liberi) all.push("Liberi");
   const tot = n => (done[n] || 0) + (todo[n] || 0);
   const max = Math.max(1, ...all.map(tot));
@@ -1009,7 +1019,7 @@ function chiediProfilo(){
 }
 function mostraSceltaProfilo(persone){
   const sel = document.getElementById("inProf");
-  sel.innerHTML = `<option value="">— scegli chi sei —</option>` + persone.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("")
+  sel.innerHTML = `<option value="">— scegli chi sei —</option>` + persone.map(p => `<option value="${esc(p)}">${esc(p)}${riserve().includes(p) ? " (riserva)" : ""}</option>`).join("")
     + `<option value="${ADMIN}">${ADMIN} (non fa turni)</option>`;
   document.getElementById("profScelta").hidden = false;
 }
@@ -1121,7 +1131,35 @@ function openSetup(first, msg){
   openPerEditor();
   renderBilancio();
   renderPropAdmin();
+  renderRiserve();
 }
+function renderRiserve(){
+  const box = document.getElementById("risBox");
+  box.hidden = !(cfgOk() && state && adminCode);
+  if(box.hidden) return;
+  const r = riserve();
+  document.getElementById("risList").innerHTML = r.length ? r.map(n => `
+    <div class="bil">${personDot(n)}<span class="nm">${esc(n)}</span><button class="btn quiet" data-risdel="${esc(n)}">Togli</button></div>`).join("")
+    : `<p class="note">Nessuna persona di riserva.</p>`;
+  document.querySelectorAll("[data-risdel]").forEach(b => b.addEventListener("click", async () => {
+    const n = b.dataset.risdel;
+    if(!await ask(`Togliere ${n}?`, `${n} non potrà più essere scelta per i turni. I turni che ha già fatto restano.`, {ok: "Togli"})) return;
+    await salvaRiserva(n, "togli");
+  }));
+}
+async function salvaRiserva(nome, azione){
+  const m = document.getElementById("risMsg");
+  m.textContent = "Salvataggio…"; m.className = "msg";
+  const r = await api("POST", "/api/riserve", {nome, azione, by: me || ADMIN, admin: adminCode});
+  if(r.status === 200){ m.textContent = azione === "togli" ? `${nome} tolta.` : `${nome} aggiunta.`; m.className = "msg ok"; document.getElementById("risNew").value = ""; }
+  else { m.textContent = (r.data && r.data.error) || "Non riuscito."; m.className = "msg err"; }
+  await refresh(); renderRiserve();
+}
+document.getElementById("btnRisAdd").addEventListener("click", () => {
+  const n = document.getElementById("risNew").value.trim().replace(/\s+/g, " ");
+  if(!n){ document.getElementById("risMsg").textContent = "Scrivi il nome."; return; }
+  salvaRiserva(n, "aggiungi");
+});
 function renderBilancio(){
   const box = document.getElementById("saldiBox");
   box.hidden = !(cfgOk() && state && adminCode);
@@ -1210,7 +1248,7 @@ function openPerEditor(){
   if(box.hidden) return;
   const oggi = state.oggi || ymdDash(today);
   ["perDal","perAl"].forEach(id => { const el = document.getElementById(id); el.min = oggi; if(!el.value || el.value < oggi) el.value = ""; });
-  perDraft = [...(state.persone || [])];
+  perDraft = (state.persone || []).filter(n => !riserve().includes(n));
   perMsg("");
   renderPerChi(); renderPerPreview(); renderPerList();
 }
