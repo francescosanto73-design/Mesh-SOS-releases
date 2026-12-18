@@ -419,13 +419,13 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <div class="msg" id="risMsg"></div>
     </div></details></div>
     <div id="expBox" hidden><details class="sez"><summary>Esporta turni</summary><div class="in">
-      <p class="note">Scegli il periodo: sotto vedi i turni, poi "Esporta" li invia come messaggio (WhatsApp, email…).</p>
+      <p class="note">Scegli il periodo: sotto vedi i turni. "Esporta in Excel" crea il foglio dei turni (festivi in rosso) da inviare con WhatsApp, email…</p>
       <div class="two">
         <div><label for="expDal">Dal</label><input id="expDal" type="date"></div>
         <div><label for="expAl">Al</label><input id="expAl" type="date"></div>
       </div>
       <div id="expList" style="margin-top:10px"></div>
-      <div class="row" style="margin-top:8px"><button class="btn primary" id="btnExp">Esporta</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn primary" id="btnExp">Esporta in Excel</button><button class="btn" id="btnExpTxt">Invia come testo</button></div>
       <div class="msg" id="expMsg"></div>
     </div></details></div>
     <div id="propBox" hidden><details class="sez" id="sezPropAdm"><summary>Turni da approvare<span class="badge-in" id="propAdmCount"></span></summary><div class="in">
@@ -1408,7 +1408,7 @@ function renderExport(){
   const dal = document.getElementById("expDal"), al = document.getElementById("expAl");
   if(!dal.value){ dal.value = ymdDash(today); al.value = ymdDash(new Date(today.getFullYear(), today.getMonth() + 2, 0)); }
   const t = expTurni(), list = document.getElementById("expList");
-  document.getElementById("btnExp").disabled = !(t && t.length);
+  document.getElementById("btnExp").disabled = document.getElementById("btnExpTxt").disabled = !(t && t.length);
   if(!t){ list.innerHTML = `<p class="note">Scegli le date: "Al" non può essere prima di "Dal".</p>`; return; }
   list.innerHTML = t.length ? t.map(r => {
     const free = isFree(r), n = expNote(r);
@@ -1418,21 +1418,106 @@ function renderExport(){
     : `<p class="note">Nessun turno in questo periodo.</p>`;
 }
 ["expDal", "expAl"].forEach(id => document.getElementById(id).addEventListener("change", renderExport));
+// Righe come nel foglio Excel dei turni: Mese, Dal, Al, Giorni, Persona, Festività (festivi in rosso).
+function expRighe(t){
+  const d = x => String(x.getDate()).padStart(2, "0") + "/" + String(x.getMonth() + 1).padStart(2, "0") + "/" + x.getFullYear();
+  const cap = x => x ? x.charAt(0).toUpperCase() + x.slice(1).toLowerCase() : "";
+  return t.map(r => {
+    const note = [];
+    if(r.anticipo) note.push("dalle 20:00 di " + r.anticipo);
+    if(r.fest) note.push(r.fest.split(";").map(x => x.trim()).filter(Boolean).join(", "));
+    if(r.tipo === "infrasettimanale") note.push(r.motivo ? "Infrasettimanale: " + r.motivo : "Infrasettimanale");
+    return {mese: r.mese || (MESI_EXP[r.dd2.getMonth()].charAt(0) + MESI_EXP[r.dd2.getMonth()].slice(1).toLowerCase() + " " + r.dd2.getFullYear()),
+      dal: d(r.dd1), al: d(r.dd2), giorni: cap(wd(r.dd1)) + "-" + cap(wd(r.dd2)),
+      chi: isFree(r) ? "Libero" : whoLabel(r), note: note.join(" · "), rosso: !!(r.fest || r.anticipo)};
+  });
+}
+// --- File .xlsx minimo (zip senza compressione), senza librerie esterne ---
+const CRC_T = (() => { const t = new Uint32Array(256); for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b){ let c = 0xFFFFFFFF; for(let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files){
+  const enc = new TextEncoder(), parts = [], central = [];
+  let off = 0;
+  const u16 = n => [n & 255, (n >>> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  for(const [name, text] of files){
+    const nm = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+    const head = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), ...u16(0)];
+    parts.push(new Uint8Array([...u32(0x04034b50), ...head]), nm, data);
+    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...head, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+    off += 30 + nm.length + data.length;
+  }
+  const csize = central.reduce((a, b) => a + b.length, 0);
+  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(off), ...u16(0)]);
+  const all = [...parts, ...central, end], out = new Uint8Array(all.reduce((a, b) => a + b.length, 0));
+  let p = 0; for(const a of all){ out.set(a, p); p += a.length; }
+  return out;
+}
+function xlsxTurni(righe, titolo){
+  const x = v => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const COL = "ABCDEF";
+  const cella = (c, r, v, st) => `<c r="${COL[c]}${r}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  let n = 1, rows = `<row r="1">${cella(0, 1, titolo, 3)}</row>`;
+  n = 3; rows += `<row r="3">${["Mese", "Dal", "Al", "Giorni", "Persona", "Festività / note"].map((v, i) => cella(i, 3, v, 4)).join("")}</row>`;
+  let mese = null;
+  for(const r of righe){
+    if(mese !== null && r.mese !== mese) n++; // riga vuota tra un mese e l'altro
+    mese = r.mese; n++;
+    const st = r.rosso ? 2 : 1;
+    rows += `<row r="${n}">${[r.mese, r.dal, r.al, r.giorni, r.chi, r.note].map((v, i) => cella(i, n, v, i === 4 ? st + 4 : st)).join("")}</row>`;
+  }
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>
+<col min="1" max="1" width="17" customWidth="1"/><col min="2" max="3" width="12" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/>
+<col min="5" max="5" width="14" customWidth="1"/><col min="6" max="6" width="34" customWidth="1"/></cols><sheetData>${rows}</sheetData></worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="11"/><name val="Calibri"/></font>
+<font><i/><sz val="11"/><color rgb="FFE00000"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font></fonts>
+<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+<borders count="2"><border/><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right>
+<top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom></border></borders>
+<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="7"><xf/>
+<xf fontId="1" borderId="1" applyFont="1" applyBorder="1"/><xf fontId="2" borderId="1" applyFont="1" applyBorder="1"/>
+<xf fontId="3" applyFont="1"/><xf fontId="3" borderId="1" applyFont="1" applyBorder="1"/>
+<xf fontId="1" borderId="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf fontId="2" borderId="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return zipStore([
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Turni" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml", styles],
+    ["xl/worksheets/sheet1.xml", sheet],
+  ]);
+}
+function expTitolo(){ const [dal, al] = expPeriodo(), d = x => x.toLocaleDateString("it-IT"); return `Turni PV dal ${d(dal)} al ${d(al)}`; }
 document.getElementById("btnExp").addEventListener("click", () => {
   const t = expTurni(); if(!t || !t.length) return;
-  const [dal, al] = expPeriodo(), d = x => x.toLocaleDateString("it-IT");
-  let txt = `Turni PV dal ${d(dal)} al ${d(al)}\n`, mese = "";
-  t.forEach(r => {
-    const m = MESI_EXP[r.dd1.getMonth()] + " " + r.dd1.getFullYear();
-    if(m !== mese){ txt += `\n${m}\n`; mese = m; }
-    const n = expNote(r);
-    txt += `• ${wd(r.dd1).toLowerCase()} ${r.dd1.getDate()} – ${wd(r.dd2).toLowerCase()} ${r.dd2.getDate()}${r.dd1.getMonth() !== r.dd2.getMonth() ? " " + MONTHS_SHORT[r.dd2.getMonth()].toLowerCase() : ""}`
-      + ` · ${oreTurno(r)} · ${isFree(r) ? "LIBERO" : whoLabel(r)}${n.length ? " (" + n.join("; ") + ")" : ""}\n`;
-  });
-  txt += "\nOrari: weekend dalle 12:00 del sabato alle 20:00 della domenica; gli altri turni dalle 20:00 alle 20:00.";
   const m = document.getElementById("expMsg");
-  if(native && native.share){ native.share(txt); m.textContent = ""; }
-  else if(navigator.clipboard){ navigator.clipboard.writeText(txt); m.textContent = "Copiato negli appunti."; m.className = "msg ok"; }
+  const bytes = xlsxTurni(expRighe(t), expTitolo());
+  let bin = ""; for(let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  const [dal, al] = expPeriodo(), nome = `Turni PV ${ymdDash(dal)} ${ymdDash(al)}.xlsx`;
+  if(native && native.shareFile){ native.shareFile(nome, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", btoa(bin)); m.textContent = ""; }
+  else if(native){ m.textContent = "Aggiorna l'app per esportare in Excel. Intanto usa \"Invia come testo\"."; m.className = "msg err"; }
+  else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes])); a.download = nome; a.click(); }
+});
+document.getElementById("btnExpTxt").addEventListener("click", () => {
+  const t = expTurni(); if(!t || !t.length) return;
+  let txt = expTitolo() + "\n", mese = null;
+  expRighe(t).forEach(r => {
+    if(r.mese !== mese){ txt += "\n"; mese = r.mese; }
+    txt += `${r.rosso ? "🔴 " : ""}${r.mese} | ${r.dal} | ${r.al} | ${r.giorni} | ${r.chi}${r.note ? " | " + r.note : ""}\n`;
+  });
+  if(native && native.share) native.share(txt);
+  else if(navigator.clipboard){ navigator.clipboard.writeText(txt); const m = document.getElementById("expMsg"); m.textContent = "Copiato negli appunti."; m.className = "msg ok"; }
 });
 
 function renderRiserve(){
