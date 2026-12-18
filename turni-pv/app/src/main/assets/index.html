@@ -286,10 +286,6 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <div class="filterbar">
         <div class="chiprow" id="chipRow"></div>
         <div class="togglewrap">
-          <span>Mostra solo i miei turni<br><small style="font-size:.68rem">(e quelli che posso prendere: cambi richiesti e turni liberi)</small></span>
-          <div class="switch" id="toggleMiei" aria-pressed="false" role="switch" tabindex="0"></div>
-        </div>
-        <div class="togglewrap">
           <span>Mostra anche i turni passati</span>
           <div class="switch" id="togglePassati" aria-pressed="false" role="switch" tabindex="0"></div>
         </div>
@@ -572,7 +568,7 @@ let chatMsgs = [];            // chat di gruppo: messaggi in ordine di id
 let chatAltri = null;         // null: non so se ce ne sono di piu vecchi
 let adminCode = null;       // codice impostazioni, solo finche le impostazioni restano aperte
 let showPassati = false;
-let soloMiei = localStorage.getItem("turnipv_solo_miei") === "1";
+localStorage.removeItem("turnipv_solo_miei");
 let currentTab = "tab-cal";
 let updateInfo = null;
 const today = new Date(); today.setHours(0,0,0,0);
@@ -731,16 +727,16 @@ function renderList(){
   const list = document.getElementById("list");
   const filtered = rows.filter(r => {
     if(!showPassati && r.dd2 < today) return false;
-    if(soloMiei && me){
-      // I miei turni, piu quelli in cui qualcuno cerca un sostituto e gli infrasettimanali ancora liberi.
+    if(me && activePerson === me){
+      // Il proprio nome: i miei turni, piu quelli in cui qualcuno cerca un sostituto.
       const q = openRequestFor(r.id);
-      return assignedPerson(r) === me || isFree(r) || (q && q.from !== me);
+      return assignedPerson(r) === me || !!(q && q.from !== me);
     }
     if(activePerson === "Liberi") return isFree(r);
     if(activePerson !== "Tutti" && assignedPerson(r) !== activePerson) return false;
     return true;
   });
-  if(!filtered.length){ list.innerHTML = `<div class="empty">${!rows.length ? "" : soloMiei && me ? "Non hai turni in programma." : "Nessun turno trovato per questo filtro."}</div>`; return; }
+  if(!filtered.length){ list.innerHTML = `<div class="empty">${!rows.length ? "" : me && activePerson === me ? "Non hai turni in programma." : "Nessun turno trovato per questo filtro."}</div>`; return; }
   const canAct = online !== false;
   let html = "", lastMese = null;
   for(const r of filtered){
@@ -1207,13 +1203,6 @@ function ask(title, text, opts){
   });
 }
 bindSwitch("togglePassati", () => showPassati, v => showPassati = v);
-bindSwitch("toggleMiei", () => soloMiei, v => {
-  if(v && !me){ showToast("Scegli prima chi sei (\"Tu sei\", in alto)."); return; }
-  soloMiei = v; localStorage.setItem("turnipv_solo_miei", v ? "1" : "0");
-  document.getElementById("chipRow").style.opacity = v ? ".4" : "";
-});
-document.getElementById("toggleMiei").setAttribute("aria-pressed", String(soloMiei));
-document.getElementById("chipRow").style.opacity = soloMiei ? ".4" : "";
 
 function selectTab(id){
   currentTab = id;
