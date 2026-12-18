@@ -342,6 +342,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <div id="swapHistList"></div>
       <h2 class="sec" style="margin-top:16px;">Novità</h2>
       <div class="swap-card" id="eventiList"></div>
+      <div id="novAzzeraBox" hidden style="margin-top:8px"><button class="btn quiet" id="btnNovAzzera">Azzera le novità (per tutti)</button></div>
     </div>
 
     <div id="view-chat" hidden>
@@ -934,9 +935,21 @@ function renderSwapTab(){
   document.getElementById("eventiList").innerHTML = ev.length ? ev.slice(0, 25).map(e => `
     <div class="ev"><div class="t">${new Date(e.ts).toLocaleString("it-IT", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}</div>${esc(e.testo)}</div>`).join("")
     : `<p class="note">Ancora nessuna novità.</p>`;
+  document.getElementById("novAzzeraBox").hidden = !((isAdm() || gestore()) && ev.length);
 
   document.getElementById("view-swap").querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onSwapAction));
 }
+
+document.getElementById("btnNovAzzera").addEventListener("click", async () => {
+  const ok = await ask("Azzera le novità", "Cancello tutte le novità per tutti. Turni, cambi, crediti, debiti e chat non cambiano.", {ok: "Azzera"});
+  if(!ok) return;
+  const code = await codiceAdmin();
+  if(!code) return;
+  const r = await api("POST", "/api/novita/azzera", {admin: code});
+  if(r.status === 403) dimenticaAdmin();
+  showToast(r.status === 200 ? "Novità azzerate." : r.status === 403 ? "Codice delle impostazioni non valido." : ((r.data && r.data.error) || "Non riuscito."));
+  await refresh();
+});
 
 function renderCal(){ buildChips(); renderHero(); renderList(); renderProposte(); }
 

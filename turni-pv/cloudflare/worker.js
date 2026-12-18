@@ -7,6 +7,7 @@
 //   POST /api/requests/<id>/accept          -> prende il turno (atomico: vince il primo)
 //   POST /api/turni/<id>/prendi             -> prende un turno infrasettimanale libero
 //   POST /api/admin                         -> verifica il codice impostazioni
+//   POST /api/novita/azzera                 -> (amministratore) cancella tutte le novita
 //   POST /api/periodi                       -> aggiunge turni infrasettimanali (codice impostazioni)
 //   POST /api/periodi/<id>/elimina          -> toglie i turni futuri di un periodo (codice impostazioni)
 //   POST /api/turni/<id>/assegna            -> assegna o libera un turno infrasettimanale (codice impostazioni)
@@ -824,6 +825,11 @@ async function route(req, env) {
         if (path === "/api/restituzioni") return json(200, await chiediRestituzione(env.DB, body));
         const mr = path.match(/^\/api\/restituzioni\/([A-Za-z0-9_-]{1,64})\/(accetta|rifiuta|annulla)$/);
         if (mr) return json(200, await decidiRestituzione(env.DB, mr[1], mr[2], body));
+        if (path === "/api/novita/azzera") {
+          await checkAdmin(env, body);
+          await env.DB.batch([env.DB.prepare("DELETE FROM eventi_per"), env.DB.prepare("DELETE FROM eventi"), env.DB.prepare(BUMP)]);
+          return json(200, { ok: true });
+        }
         if (path === "/api/riserve") { await checkAdmin(env, body); return json(200, await setRiserva(env.DB, body)); }
         if (path === "/api/periodi") { await checkAdmin(env, body); return json(200, await addPeriodo(env.DB, body)); }
         let mm = path.match(/^\/api\/periodi\/([A-Za-z0-9_-]{1,64})\/elimina$/);
