@@ -155,6 +155,22 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        /** Condivide un file creato dalla pagina (es. l'esportazione dei turni in Excel), passato in base64. */
+        @JavascriptInterface
+        fun shareFile(name: String, mime: String, base64: String) {
+            val safe = name.replace(Regex("[^A-Za-z0-9._ -]"), "_").take(80).ifBlank { "turni" }
+            val dir = java.io.File(cacheDir, "export").apply { mkdirs() }
+            dir.listFiles()?.forEach { it.delete() }
+            val file = java.io.File(dir, safe)
+            file.writeBytes(android.util.Base64.decode(base64, android.util.Base64.DEFAULT))
+            val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
+            runOnUiThread {
+                val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                startActivity(Intent.createChooser(send, "Invia con"))
+            }
+        }
+
         /** Apre l'app Calendario del telefono con il turno gia compilato (evento di giornata intera). */
         @JavascriptInterface
         fun addToCalendar(title: String, startYmd: String, endYmdExclusive: String, details: String) {

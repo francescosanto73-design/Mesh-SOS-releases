@@ -2,4 +2,6 @@
 <!-- Cartella da cui l'installatore di Android legge l'aggiornamento scaricato -->
 <paths>
     <cache-path name="update" path="update/" />
+    <!-- Turni esportati da inviare (Excel) -->
+    <cache-path name="export" path="export/" />
 </paths>
