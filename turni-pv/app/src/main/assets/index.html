@@ -419,13 +419,13 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <div class="msg" id="risMsg"></div>
     </div></details></div>
     <div id="expBox" hidden><details class="sez"><summary>Esporta turni</summary><div class="in">
-      <p class="note">Scegli il periodo: sotto vedi i turni. "Esporta in Excel" crea il foglio dei turni (festivi in rosso) da inviare con WhatsApp, email…</p>
+      <p class="note">Scegli il periodo: sotto vedi i turni. "Excel" o "PDF" creano il foglio dei turni (festivi in rosso) da inviare con WhatsApp, email…; "Testo" li manda come messaggio.</p>
       <div class="two">
         <div><label for="expDal">Dal</label><input id="expDal" type="date"></div>
         <div><label for="expAl">Al</label><input id="expAl" type="date"></div>
       </div>
       <div id="expList" style="margin-top:10px"></div>
-      <div class="row" style="margin-top:8px"><button class="btn primary" id="btnExp">Esporta in Excel</button><button class="btn" id="btnExpTxt">Invia come testo</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn primary" id="btnExp">Excel</button><button class="btn primary" id="btnExpPdf">PDF</button><button class="btn" id="btnExpTxt">Testo</button></div>
       <div class="msg" id="expMsg"></div>
     </div></details></div>
     <div id="propBox" hidden><details class="sez" id="sezPropAdm"><summary>Turni da approvare<span class="badge-in" id="propAdmCount"></span></summary><div class="in">
@@ -1408,7 +1408,7 @@ function renderExport(){
   const dal = document.getElementById("expDal"), al = document.getElementById("expAl");
   if(!dal.value){ dal.value = ymdDash(today); al.value = ymdDash(new Date(today.getFullYear(), today.getMonth() + 2, 0)); }
   const t = expTurni(), list = document.getElementById("expList");
-  document.getElementById("btnExp").disabled = document.getElementById("btnExpTxt").disabled = !(t && t.length);
+  ["btnExp", "btnExpPdf", "btnExpTxt"].forEach(id => document.getElementById(id).disabled = !(t && t.length));
   if(!t){ list.innerHTML = `<p class="note">Scegli le date: "Al" non può essere prima di "Dal".</p>`; return; }
   list.innerHTML = t.length ? t.map(r => {
     const free = isFree(r), n = expNote(r);
@@ -1498,16 +1498,83 @@ function xlsxTurni(righe, titolo){
     ["xl/worksheets/sheet1.xml", sheet],
   ]);
 }
+// --- PDF A4 con la stessa tabella (font standard del PDF, nessuna libreria) ---
+function pdfTurni(righe, titolo){
+  const W = 595, H = 842, M = 40, RH = 17, cols = [["Mese", 92], ["Dal", 66], ["Al", 66], ["Giorni", 52], ["Persona", 76], ["Festività / note", 163]];
+  const WIN = {"–": 150, "—": 151, "’": 146, "‘": 145, "“": 147, "”": 148, "…": 133, "€": 128, "•": 149};
+  const pdfStr = t => "(" + Array.from(String(t), ch => { const c = ch.charCodeAt(0); return WIN[ch] ? String.fromCharCode(WIN[ch]) : c < 256 ? ch : "?"; })
+    .join("").replace(/[\\()]/g, m => "\\" + m) + ")";
+  const largh = (t, sz) => String(t).length * sz * 0.46; // stima: per centrare e accorciare
+  const taglia = (t, w, sz) => { t = String(t); while(t.length > 1 && largh(t, sz) > w - 8) t = t.slice(0, -2) + "…"; return t; };
+  const pagine = []; let ops = [], y = 0;
+  const nuovaPagina = () => {
+    ops = []; pagine.push(ops);
+    ops.push(`BT /F3 14 Tf ${M} ${H - M - 4} Td ${pdfStr(titolo)} Tj ET`);
+    y = H - M - 30; riga(cols.map(c => c[0]), "F3", [0, 0, 0], true);
+  };
+  function riga(valori, font, rgb, testa){
+    let x = M;
+    ops.push(`0.75 0.75 0.75 RG 0.5 w`);
+    valori.forEach((v, i) => {
+      const w = cols[i][1];
+      ops.push(`${x} ${y - RH} ${w} ${RH} re S`);
+      const sz = testa ? 10 : 9.5, t = taglia(v, w, sz);
+      const tx = i === 4 && !testa ? x + Math.max(4, (w - largh(t, sz)) / 2) : x + 4;
+      if(t) ops.push(`BT ${rgb.join(" ")} rg /${font} ${sz} Tf ${tx.toFixed(1)} ${(y - RH + 5).toFixed(1)} Td ${pdfStr(t)} Tj ET`);
+      x += w;
+    });
+    y -= RH;
+  }
+  nuovaPagina();
+  let mese = null;
+  for(const r of righe){
+    const vuota = mese !== null && r.mese !== mese;
+    if(y - RH * (vuota ? 2 : 1) < M + 20) nuovaPagina();
+    else if(vuota) y -= RH;
+    mese = r.mese;
+    riga([r.mese, r.dal, r.al, r.giorni, r.chi, r.note], "F2", r.rosso ? [0.88, 0, 0] : [0, 0, 0], false);
+  }
+  // Oggetti: 1 catalogo, 2 pagine, 3-5 font, poi per ogni pagina: pagina + contenuto.
+  const obj = [], kids = [];
+  obj[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  obj[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+  obj[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>";
+  obj[5] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+  pagine.forEach((o, i) => {
+    o.push(`BT 0.4 0.4 0.4 rg /F1 8 Tf ${W - M - 60} ${M - 16} Td ${pdfStr(`Pagina ${i + 1} di ${pagine.length}`)} Tj ET`);
+    const n = 6 + i * 2, body = o.join("\n");
+    kids.push(`${n} 0 R`);
+    obj[n] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${n + 1} 0 R >>`;
+    obj[n + 1] = `<< /Length ${body.length} >>\nstream\n${body}\nendstream`;
+  });
+  obj[2] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
+  let out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+  const off = [];
+  for(let i = 1; i < obj.length; i++){ off[i] = out.length; out += `${i} 0 obj\n${obj[i]}\nendobj\n`; }
+  const xref = out.length;
+  out += `xref\n0 ${obj.length}\n0000000000 65535 f \n` + off.slice(1).map(o => String(o).padStart(10, "0") + " 00000 n \n").join("");
+  out += `trailer\n<< /Size ${obj.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  const bytes = new Uint8Array(out.length);
+  for(let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+  return bytes;
+}
+function inviaFile(bytes, nome, mime){
+  const m = document.getElementById("expMsg");
+  let bin = ""; for(let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  if(native && native.shareFile){ native.shareFile(nome, mime, btoa(bin)); m.textContent = ""; }
+  else if(native){ m.textContent = "Aggiorna l'app per esportare il file. Intanto usa \"Testo\"."; m.className = "msg err"; }
+  else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], {type: mime})); a.download = nome; a.click(); }
+}
+document.getElementById("btnExpPdf").addEventListener("click", () => {
+  const t = expTurni(); if(!t || !t.length) return;
+  const [dal, al] = expPeriodo();
+  inviaFile(pdfTurni(expRighe(t), expTitolo()), `Turni PV ${ymdDash(dal)} ${ymdDash(al)}.pdf`, "application/pdf");
+});
 function expTitolo(){ const [dal, al] = expPeriodo(), d = x => x.toLocaleDateString("it-IT"); return `Turni PV dal ${d(dal)} al ${d(al)}`; }
 document.getElementById("btnExp").addEventListener("click", () => {
   const t = expTurni(); if(!t || !t.length) return;
-  const m = document.getElementById("expMsg");
-  const bytes = xlsxTurni(expRighe(t), expTitolo());
-  let bin = ""; for(let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  const [dal, al] = expPeriodo(), nome = `Turni PV ${ymdDash(dal)} ${ymdDash(al)}.xlsx`;
-  if(native && native.shareFile){ native.shareFile(nome, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", btoa(bin)); m.textContent = ""; }
-  else if(native){ m.textContent = "Aggiorna l'app per esportare in Excel. Intanto usa \"Invia come testo\"."; m.className = "msg err"; }
-  else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes])); a.download = nome; a.click(); }
+  const [dal, al] = expPeriodo();
+  inviaFile(xlsxTurni(expRighe(t), expTitolo()), `Turni PV ${ymdDash(dal)} ${ymdDash(al)}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 });
 document.getElementById("btnExpTxt").addEventListener("click", () => {
   const t = expTurni(); if(!t || !t.length) return;
