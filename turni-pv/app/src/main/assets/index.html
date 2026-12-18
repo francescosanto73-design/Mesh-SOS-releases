@@ -206,6 +206,12 @@ details.sez > .in{padding:0 16px 16px;}
 .tsaldi{margin-top:6px; display:flex; flex-direction:column; gap:4px;}
 .tdist{font-size:.74rem; color:var(--fg-muted); margin-top:4px;}
 .tdist span{white-space:nowrap;}
+.exp{padding:10px 14px; margin-bottom:8px; border-radius:16px;
+  background:var(--surface-2); font-size:.84rem; box-shadow:0 2px 6px rgba(0,0,0,.06);}
+.exp .q{font-weight:600;} .exp .o{font-size:.74rem; color:var(--fg-muted);}
+.exp .l1{display:flex; justify-content:space-between; gap:8px;} .exp .l2{display:flex; align-items:center; gap:6px; margin-top:4px;}
+.exp small{display:block; margin-top:2px; color:var(--fg-muted); font-size:.74rem;}
+.exp.libero{outline:1px dashed var(--fg-muted);}
 .tsaldo{display:flex; align-items:center; gap:8px; font-size:.78rem; padding:4px 8px; border-radius:8px;}
 .tsaldo.deb{background:var(--warn-bg); color:var(--warn);}
 .tsaldo.cre{background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent);}
@@ -412,6 +418,16 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <div id="risAdd" class="row"><input id="risNew" placeholder="Nome" autocapitalize="words" maxlength="30"><button class="btn" id="btnRisAdd">Aggiungi</button></div>
       <div class="msg" id="risMsg"></div>
     </div></details></div>
+    <div id="expBox" hidden><details class="sez"><summary>Esporta turni</summary><div class="in">
+      <p class="note">Scegli il periodo: sotto vedi i turni, poi "Esporta" li invia come messaggio (WhatsApp, email…).</p>
+      <div class="two">
+        <div><label for="expDal">Dal</label><input id="expDal" type="date"></div>
+        <div><label for="expAl">Al</label><input id="expAl" type="date"></div>
+      </div>
+      <div id="expList" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:8px"><button class="btn primary" id="btnExp">Esporta</button></div>
+      <div class="msg" id="expMsg"></div>
+    </div></details></div>
     <div id="propBox" hidden><details class="sez" id="sezPropAdm"><summary>Turni da approvare<span class="badge-in" id="propAdmCount"></span></summary><div class="in">
       <p class="note">Turni che qualcuno chiede di aggiungere (es. si e fermato un giorno in piu). Approvati, entrano nel calendario a suo nome.</p>
       <div id="propAdmList"></div>
@@ -524,6 +540,7 @@ window.__native = {
 // Utilita
 // ---------------------------------------------------------------------
 const WD = ["Lun","Mar","Mer","Gio","Ven","Sab","Dom"];
+const MESI_EXP = ["GENNAIO","FEBBRAIO","MARZO","APRILE","MAGGIO","GIUGNO","LUGLIO","AGOSTO","SETTEMBRE","OTTOBRE","NOVEMBRE","DICEMBRE"];
 const MONTHS_SHORT = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
 const BASE_COLORS = { Luigi:"var(--p-luigi)", Graziella:"var(--p-graziella)", Antonella:"var(--p-antonella)",
   Annabella:"var(--p-annabella)", Silvana:"var(--p-silvana)", Vittoria:"var(--p-vittoria)" };
@@ -1363,7 +1380,61 @@ function openSetup(first, msg){
   renderBilancio();
   renderPropAdmin();
   renderRiserve();
+  renderExport();
 }
+// Esporta turni (amministratore o chi ha il codice): anteprima del periodo e invio come testo.
+function expPeriodo(){
+  const p = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
+  return [p(document.getElementById("expDal").value), p(document.getElementById("expAl").value)];
+}
+function expTurni(){
+  const [dal, al] = expPeriodo();
+  if(!dal || !al || al < dal) return null;
+  return rows.filter(r => r.dd1 >= dal && r.dd1 <= al); // turni che iniziano nel periodo
+}
+function expNote(r){
+  const n = [];
+  if(r.anticipo) n.push("dalle 20:00 di " + r.anticipo);
+  if(r.fest) n.push(r.fest.split(";")[0].trim());
+  if(r.tipo === "infrasettimanale") n.push(r.motivo ? "infrasettimanale: " + r.motivo : "infrasettimanale");
+  const cam = effectiveCam(r);
+  if(cam && r.tit) n.push(`cambio: ${cam} al posto di ${r.tit}`);
+  return n;
+}
+function renderExport(){
+  const box = document.getElementById("expBox");
+  box.hidden = !(cfgOk() && state && adminCode);
+  if(box.hidden) return;
+  const dal = document.getElementById("expDal"), al = document.getElementById("expAl");
+  if(!dal.value){ dal.value = ymdDash(today); al.value = ymdDash(new Date(today.getFullYear(), today.getMonth() + 2, 0)); }
+  const t = expTurni(), list = document.getElementById("expList");
+  document.getElementById("btnExp").disabled = !(t && t.length);
+  if(!t){ list.innerHTML = `<p class="note">Scegli le date: "Al" non può essere prima di "Dal".</p>`; return; }
+  list.innerHTML = t.length ? t.map(r => {
+    const free = isFree(r), n = expNote(r);
+    return `<div class="exp ${free ? "libero" : ""}"><div class="l1"><span class="q mono">${wd(r.dd1)} ${fmtShort(r.dd1)} – ${wd(r.dd2)} ${fmtShort(r.dd2)}</span>
+      <span class="o mono">${oreTurno(r)}</span></div><div class="l2">${free ? "" : personDot(assignedPerson(r))}<b>${esc(whoLabel(r))}</b></div>${n.length ? `<small>${esc(n.join(" · "))}</small>` : ""}</div>`;
+  }).join("") + `<p class="note">${t.length === 1 ? "1 turno" : t.length + " turni"}.</p>`
+    : `<p class="note">Nessun turno in questo periodo.</p>`;
+}
+["expDal", "expAl"].forEach(id => document.getElementById(id).addEventListener("change", renderExport));
+document.getElementById("btnExp").addEventListener("click", () => {
+  const t = expTurni(); if(!t || !t.length) return;
+  const [dal, al] = expPeriodo(), d = x => x.toLocaleDateString("it-IT");
+  let txt = `Turni PV dal ${d(dal)} al ${d(al)}\n`, mese = "";
+  t.forEach(r => {
+    const m = MESI_EXP[r.dd1.getMonth()] + " " + r.dd1.getFullYear();
+    if(m !== mese){ txt += `\n${m}\n`; mese = m; }
+    const n = expNote(r);
+    txt += `• ${wd(r.dd1).toLowerCase()} ${r.dd1.getDate()} – ${wd(r.dd2).toLowerCase()} ${r.dd2.getDate()}${r.dd1.getMonth() !== r.dd2.getMonth() ? " " + MONTHS_SHORT[r.dd2.getMonth()].toLowerCase() : ""}`
+      + ` · ${oreTurno(r)} · ${isFree(r) ? "LIBERO" : whoLabel(r)}${n.length ? " (" + n.join("; ") + ")" : ""}\n`;
+  });
+  txt += "\nOrari: weekend dalle 12:00 del sabato alle 20:00 della domenica; gli altri turni dalle 20:00 alle 20:00.";
+  const m = document.getElementById("expMsg");
+  if(native && native.share){ native.share(txt); m.textContent = ""; }
+  else if(navigator.clipboard){ navigator.clipboard.writeText(txt); m.textContent = "Copiato negli appunti."; m.className = "msg ok"; }
+});
+
 function renderRiserve(){
   const box = document.getElementById("risBox");
   box.hidden = !(cfgOk() && state && adminCode);
