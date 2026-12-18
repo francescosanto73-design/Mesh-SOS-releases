@@ -204,6 +204,8 @@ details.sez > .in{padding:0 16px 16px;}
 .saldo .n{margin-left:auto; font-family:var(--mono); font-weight:700;}
 .saldo.mine{font-weight:700;}
 .tsaldi{margin-top:6px; display:flex; flex-direction:column; gap:4px;}
+.tdist{font-size:.74rem; color:var(--fg-muted); margin-top:4px;}
+.tdist span{white-space:nowrap;}
 .tsaldo{display:flex; align-items:center; gap:8px; font-size:.78rem; padding:4px 8px; border-radius:8px;}
 .tsaldo.deb{background:var(--warn-bg); color:var(--warn);}
 .tsaldo.cre{background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent);}
@@ -726,6 +728,9 @@ function renderHero(){
 
 function renderList(){
   const list = document.getElementById("list");
+  // Turni di ogni persona in ordine di data (per la distanza tra un turno e l'altro).
+  const perPersona = {};
+  if(isAdm()) [...rows].sort((x, y) => x.dd1 - y.dd1).forEach(r => { const w = !isFree(r) && assignedPerson(r); if(w) (perPersona[w] = perPersona[w] || []).push(r); });
   const filtered = rows.filter(r => {
     if(!showPassati && r.dd2 < today) return false;
     if(me && activePerson === me){
@@ -762,6 +767,7 @@ function renderList(){
     const sub = tagsFor(r, true);
     if(isToday) sub.unshift(`<span class="tag oggi">in corso</span>`);
     const saldiHtml = saldiTurno(r, who, isPast, canAct);
+    const distHtml = isAdm() && !free && who ? distanzaTurni(r, who, perPersona) : "";
     html += `
       <div class="card ${isToday?"is-today":""} ${isPast?"is-past":""} ${free?"is-libero":""}" data-i="${r.i}">
         <div class="date-block mono">${r.dd1.getDate()}-${r.dd2.getDate()}<span class="mo">${monthsOf(r)}</span><span class="wd">${wd(r.dd1)}-${wd(r.dd2)}</span><span class="wd ore">${oreTurno(r)}</span></div>
@@ -770,6 +776,7 @@ function renderList(){
           ${sub.length ? `<div class="card-sub">${sub.join("")}</div>` : ""}
           ${r.motivo ? `<div class="req-note" style="border-left-color:var(--fg-muted)">${esc(r.motivo)}</div>` : ""}
           ${openReq && openReq.nota ? `<div class="req-note">${esc(openReq.from)}: “${esc(openReq.nota)}”</div>` : ""}
+          ${distHtml}
           ${saldiHtml}
           ${actions.length ? `<div class="card-actions">${actions.join("")}</div>` : ""}
         </div>
@@ -780,6 +787,19 @@ function renderList(){
   list.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onSwapAction));
   list.querySelectorAll("[data-gest]").forEach(b => b.addEventListener("click", onGestione));
   bindRest(list);
+}
+
+/** Solo amministratore: distanza dal turno precedente e dal successivo della stessa persona. */
+function distanzaTurni(t, chi, perPersona){
+  const suoi = perPersona[chi] || [];
+  const i = suoi.indexOf(t);
+  const dist = r => {
+    if(!r) return "nessuno";
+    const giorni = Math.round(Math.abs(r.dd1 - t.dd1) / 86400000), sett = Math.floor(giorni / 7);
+    const txt = giorni < 7 ? (giorni === 1 ? "1 giorno" : giorni + " giorni") : (sett === 1 ? "1 settimana" : sett + " settimane");
+    return giorni < 14 ? `<b style="color:var(--warn)">${txt} ⚠</b>` : txt;
+  };
+  return `<div class="tdist"><span>Precedente: ${dist(suoi[i - 1])}</span> · <span>Successivo: ${dist(suoi[i + 1])}</span></div>`;
 }
 
 /** Crediti e debiti di chi fa il turno, sui riquadri da oggi al 31/12; "Richiedi" sui miei crediti. */
