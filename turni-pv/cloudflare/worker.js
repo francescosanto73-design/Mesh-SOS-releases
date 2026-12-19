@@ -7,6 +7,7 @@
 //   POST /api/requests/<id>/accept          -> prende il turno (atomico: vince il primo)
 //   POST /api/turni/<id>/prendi             -> prende un turno infrasettimanale libero
 //   POST /api/admin                         -> verifica il codice impostazioni
+//   POST /api/cambi/azzera                  -> (amministratore) cancella tutti i cambi
 //   POST /api/novita/azzera                 -> (amministratore) cancella tutte le novita
 //   POST /api/periodi                       -> aggiunge turni infrasettimanali (codice impostazioni)
 //   POST /api/periodi/<id>/elimina          -> toglie i turni futuri di un periodo (codice impostazioni)
@@ -397,6 +398,23 @@ async function scriviChat(db, body) {
   if (testo.length > MAX_MSG) throw new ApiError(400, `Messaggio troppo lungo (massimo ${MAX_MSG} caratteri)`);
   const r = await db.prepare("INSERT INTO chat(ts, autore, testo) VALUES(?, ?, ?)").bind(Date.now(), who, testo).run();
   return { ok: true, id: r.meta.last_row_id };
+}
+
+/** Amministratore: cancella tutti i cambi (richieste, cambi accettati, restituzioni e i messaggi automatici in chat).
+ *  Prima ne fa una copia nelle tabelle riserva_* dello stesso database. Crediti e debiti tornano a zero. */
+async function azzeraCambi(db) {
+  const T = ["requests", "overrides", "note_richieste", "restituzioni"];
+  const [n] = await db.batch([
+    db.prepare("SELECT (SELECT COUNT(*) FROM requests) AS richieste, (SELECT COUNT(*) FROM overrides) AS cambi"),
+    ...[...T, "chat", "chat_auto"].flatMap((t) => [db.prepare(`DROP TABLE IF EXISTS riserva_${t}`), db.prepare(`CREATE TABLE riserva_${t} AS SELECT * FROM ${t}`)]),
+  ]);
+  await db.batch([
+    ...T.map((t) => db.prepare(`DELETE FROM ${t}`)),
+    db.prepare("DELETE FROM chat WHERE id IN (SELECT id FROM chat_auto)"),
+    db.prepare("DELETE FROM chat_auto"),
+    db.prepare(BUMP),
+  ]);
+  return { ok: true, ...n.results[0] };
 }
 
 // ------------------------------------------------------------------ restituzione dei turni
@@ -836,6 +854,7 @@ async function route(req, env) {
         if (path === "/api/restituzioni") return json(200, await chiediRestituzione(env.DB, body));
         const mr = path.match(/^\/api\/restituzioni\/([A-Za-z0-9_-]{1,64})\/(accetta|rifiuta|annulla)$/);
         if (mr) return json(200, await decidiRestituzione(env.DB, mr[1], mr[2], body));
+        if (path === "/api/cambi/azzera") { await checkAdmin(env, body); return json(200, await azzeraCambi(env.DB)); }
         if (path === "/api/novita/azzera") {
           await checkAdmin(env, body);
           await env.DB.batch([env.DB.prepare("DELETE FROM eventi_per"), env.DB.prepare("DELETE FROM eventi"), env.DB.prepare(BUMP)]);
