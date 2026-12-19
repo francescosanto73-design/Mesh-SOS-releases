@@ -1,6 +1,8 @@
 # Turni PV - azzera i dati di prova sul database D1 (da lanciare a mano).
-# Cancella: richieste di cambio e cambi accettati (con i commenti), periodi e turni infrasettimanali,
-# proposte di turno, registro delle novita. Il calendario (sequenza e turni storici) non si tocca.
+# "solo cambi": richieste di cambio, cambi accettati (con i commenti), restituzioni e i messaggi automatici
+#   in chat sui cambi. Infrasettimanali, proposte, novita e messaggi scritti a mano restano.
+# "tutto": anche periodi e turni infrasettimanali, proposte di turno, registro delle novita.
+# Il calendario (sequenza e turni storici) non si tocca.
 # Prima di cancellare copia tutto in tabelle di riserva "riserva_<tabella>" nello stesso database privato
 # (non nei log, ne negli artifact: il repository e pubblico). Nei log compaiono solo i conteggi.
 name: Turni PV - azzera dati di prova
@@ -12,6 +14,11 @@ on:
         description: "Scrivi AZZERA per confermare"
         required: true
         default: ""
+      cosa:
+        description: "Cosa azzerare"
+        type: choice
+        options: ["solo cambi", "tutto"]
+        default: "solo cambi"
 
 permissions:
   contents: read
@@ -27,6 +34,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      COSA: ${{ github.event.inputs.cosa }}
     steps:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
@@ -46,17 +54,26 @@ jobs:
             $W d1 execute turni-pv --remote --yes --json --command "SELECT
               (SELECT COUNT(*) FROM requests) AS richieste, (SELECT COUNT(*) FROM overrides) AS cambi,
               (SELECT COUNT(*) FROM periodi) AS periodi, (SELECT COUNT(*) FROM extra_turni) AS infrasettimanali,
-              (SELECT COUNT(*) FROM proposte) AS proposte, (SELECT COUNT(*) FROM eventi) AS novita" 2>/dev/null \
+              (SELECT COUNT(*) FROM proposte) AS proposte, (SELECT COUNT(*) FROM eventi) AS novita,
+              (SELECT COUNT(*) FROM restituzioni) AS restituzioni, (SELECT COUNT(*) FROM chat_auto) AS chat_automatici,
+              (SELECT COUNT(*) FROM chat) AS chat" 2>/dev/null \
               | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["results"][0])'
           }
           echo "Prima: $(conta)"
-          T="requests overrides note_richieste periodi extra_turni proposte eventi"
+          if [ "${COSA:-solo cambi}" = "tutto" ]; then
+            T="requests overrides note_richieste restituzioni periodi extra_turni proposte eventi"
+          else
+            T="requests overrides note_richieste restituzioni"
+          fi
+          echo "Azzero: ${COSA:-solo cambi}"
           SQL=""
-          for t in $T; do SQL="$SQL DROP TABLE IF EXISTS riserva_$t; CREATE TABLE riserva_$t AS SELECT * FROM $t;"; done
+          for t in $T chat chat_auto; do SQL="$SQL DROP TABLE IF EXISTS riserva_$t; CREATE TABLE riserva_$t AS SELECT * FROM $t;"; done
           d1 --command "$SQL"
           echo "Copia di riserva fatta (tabelle riserva_* nel database)."
           SQL=""
           for t in $T; do SQL="$SQL DELETE FROM $t;"; done
+          # Messaggi automatici in chat (richieste e cambi accettati): parlano dei cambi cancellati.
+          SQL="$SQL DELETE FROM chat WHERE id IN (SELECT id FROM chat_auto); DELETE FROM chat_auto;"
           d1 --command "$SQL UPDATE meta SET v = CAST(v AS INTEGER) + 1 WHERE k = 'rev';"
           echo "Dopo: $(conta)"
           echo "Dati di prova azzerati." | tee -a "$GITHUB_STEP_SUMMARY"
