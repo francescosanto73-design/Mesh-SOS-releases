@@ -848,7 +848,7 @@ async function turniDiDomani(db) {
 
 const PAGINA_HDR = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" };
 const png = (b64) => new Response(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
-const MANIFEST = JSON.stringify({ name: "Turni PV", short_name: "Turni PV", description: "Calendario dei turni", scope: "/c/",
+const MANIFEST = JSON.stringify({ id: "/c/", name: "Turni PV", short_name: "Turni PV", description: "Calendario dei turni", start_url: "/c/", scope: "/c/",
   display: "standalone", background_color: "#f4f1ec", theme_color: "#1f6f5c", lang: "it",
   icons: [{ src: "/c/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
     { src: "/c/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }] });

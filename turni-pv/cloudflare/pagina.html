@@ -50,6 +50,16 @@ h1{font-family:var(--mono); font-size:1.25rem; margin:0;}
 .banner{margin-top:12px; border-radius:12px; padding:12px 14px; background:var(--surface); border:1px solid var(--border); font-size:.84rem; display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
 .banner .grow{flex:1; min-width:180px;}
 .banner.err{background:var(--err-bg); color:var(--err); border-color:var(--err);}
+.setup{margin-top:12px; border-radius:14px; background:var(--surface); border:2px solid var(--accent); padding:12px 14px; box-shadow:var(--shadow);}
+.setup-h{display:flex; align-items:center; font-weight:700; font-size:.92rem; margin-bottom:4px;}
+.setup-h .x{margin-left:auto; background:none; border:0; color:var(--fg-muted); font:600 .78rem var(--sans); cursor:pointer;}
+.step{display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--border);}
+.step:first-of-type{border-top:0;}
+.step .n{width:24px; height:24px; border-radius:50%; background:var(--accent); color:var(--accent-fg); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.8rem; flex:0 0 auto;}
+.step .grow{flex:1; min-width:0;}
+.step .s{font-size:.78rem; color:var(--fg-muted); margin-top:2px;}
+.step .ok{color:var(--accent); font-weight:800; font-size:1.2rem;}
+.step.fatto .n{background:var(--surface-2); color:var(--fg-muted);}
 .hero{margin-top:12px; border-radius:14px; background:var(--surface); border:1px solid var(--border); box-shadow:var(--shadow); padding:14px 16px;}
 .hero-label{font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; color:var(--fg-muted); font-weight:600;}
 .hero-main{display:flex; align-items:center; gap:14px; margin-top:8px;}
@@ -92,7 +102,13 @@ h1{font-family:var(--mono); font-size:1.25rem; margin:0;}
   <div class="chiprow" id="chips"></div>
 </header>
 <div id="msg" class="banner err" hidden></div>
-<div id="notif" class="banner" hidden><span class="grow" id="notifText"></span><button class="btn primary" id="btnNotif" hidden>Attiva notifiche</button></div>
+<div id="setup" class="setup" hidden>
+  <div class="setup-h">Prepara Turni PV sul telefono <button class="x" id="btnNonOra" aria-label="Non ora">Non ora</button></div>
+  <div class="step" id="stepInst"><span class="n">1</span><div class="grow"><b>Installa l'icona</b><div class="s" id="instText"></div></div>
+    <button class="btn primary" id="btnInst" hidden>Installa</button><span class="ok" id="instOk" hidden>✓</span></div>
+  <div class="step" id="stepNotif"><span class="n">2</span><div class="grow"><b>Attiva le notifiche</b><div class="s" id="notifText"></div></div>
+    <button class="btn primary" id="btnNotif" hidden>Attiva</button><span class="ok" id="notifOk" hidden>✓</span></div>
+</div>
 <div class="hero" id="hero" hidden></div>
 <div id="list"><div class="empty">Caricamento…</div></div>
 <button class="btn more" id="btnPassati" hidden>Mostra i turni passati</button>
@@ -250,28 +266,50 @@ const iphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.
 let reg = null;
 async function iscrizione(){ try{ return reg && await reg.pushManager.getSubscription(); }catch(e){ return null; } }
 
-async function notifiche(){
-  const box = $("notif"), txt = $("notifText"), btn = $("btnNotif");
-  btn.hidden = true;
-  if(!codice){ box.hidden = true; return; }
-  if(!supportate()){
-    box.hidden = false;
-    txt.textContent = iphone() && !standalone()
-      ? "Per le notifiche su iPhone: tocca Condividi (il quadrato con la freccia) → \"Aggiungi alla schermata Home\", poi apri Turni PV dall'icona."
-      : "Questo browser non riceve notifiche: il calendario resta comunque aggiornato ogni volta che lo apri.";
-    return;
-  }
+// ---- Installazione guidata: 1) Installa (finestra di Chrome)  2) Attiva notifiche ----
+let promptInst = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); promptInst = e; guida(); });
+window.addEventListener("appinstalled", () => { localStorage.setItem("tpv_installata", "1"); promptInst = null; guida(); });
+const installata = () => standalone() || localStorage.getItem("tpv_installata") === "1";
+
+async function guida(){
+  if(!codice || !state){ $("setup").hidden = true; return; }
   const sub = await iscrizione();
-  if(Notification.permission === "denied"){ box.hidden = false; txt.textContent = "Notifiche bloccate: riattivale dalle impostazioni del browser per questo sito."; return; }
-  if(sub && Notification.permission === "granted"){ box.hidden = true; return; }
-  box.hidden = false; btn.hidden = false;
-  txt.textContent = "Attiva le notifiche: ti avviso quando cambia un turno e la sera prima del tuo.";
+  const notifOk = supportate() && Notification.permission === "granted" && !!sub;
+  const instOk = installata();
+  const rimandata = Number(localStorage.getItem("tpv_nonora") || 0) > Date.now();
+  $("setup").hidden = (instOk && notifOk) || rimandata;
+  // 1. Installa
+  $("stepInst").classList.toggle("fatto", instOk);
+  $("instOk").hidden = !instOk; $("btnInst").hidden = instOk || !promptInst;
+  $("instText").textContent = instOk ? "Fatto: apri Turni PV dall'icona sulla schermata Home."
+    : promptInst ? "Un tocco su «Installa», poi conferma: comparirà l'icona Turni PV."
+    : "Tocca i tre puntini ⋮ in alto a destra del browser, poi «Installa app» o «Aggiungi a schermata Home».";
+  // 2. Notifiche
+  $("stepNotif").classList.toggle("fatto", notifOk);
+  $("notifOk").hidden = !notifOk;
+  const bloccate = supportate() && Notification.permission === "denied";
+  $("btnNotif").hidden = notifOk || bloccate || !supportate();
+  $("notifText").textContent = notifOk ? "Fatto: ti avviso quando cambia un turno e la sera prima del tuo."
+    : !supportate() ? "Questo browser non riceve notifiche: usa Chrome."
+    : bloccate ? "Bloccate: tieni premuta l'icona Turni PV → Info app → Notifiche, e attivale."
+    : "Ti avviso quando cambia un turno e la sera prima del tuo.";
 }
+const notifiche = guida;
+$("btnNonOra").onclick = () => { localStorage.setItem("tpv_nonora", String(Date.now() + 3 * 86400000)); $("setup").hidden = true; };
+$("btnInst").onclick = async () => {
+  if(!promptInst) return guida();
+  promptInst.prompt();
+  const r = await promptInst.userChoice.catch(() => null);
+  promptInst = null;
+  if(r && r.outcome === "accepted") localStorage.setItem("tpv_installata", "1");
+  guida();
+};
 $("btnNotif").onclick = async () => {
   const txt = $("notifText");
   try{
     const perm = await Notification.requestPermission();
-    if(perm !== "granted"){ notifiche(); return; }
+    if(perm !== "granted"){ guida(); return; }
     const k = await api("GET", "/api/web/chiave");
     if(k.status !== 200) throw new Error("chiave");
     const raw = Uint8Array.from(atob(k.data.chiave.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
@@ -281,9 +319,9 @@ $("btnNotif").onclick = async () => {
     await idbSet("ultimo", max);
     const r = await api("POST", "/api/web/iscrivi", { sub: sub.toJSON(), persona: me || "" });
     if(r.status !== 200) throw new Error("iscrivi");
-    $("notif").hidden = true;
+    guida();
   }catch(e){
-    txt.textContent = "Non sono riuscito ad attivare le notifiche. Riprova più tardi.";
+    txt.textContent = "Non sono riuscito ad attivarle. Riprova tra poco (serve la connessione).";
   }
 };
 
