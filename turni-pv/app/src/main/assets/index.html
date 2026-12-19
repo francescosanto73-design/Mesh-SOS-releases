@@ -1843,8 +1843,7 @@ document.getElementById("btnInvito").addEventListener("click", () => {
 function linkCalendario(){ return cfg.server.replace(/\/+$/, "") + "/c/#" + encodeURIComponent(cfg.code); }
 document.getElementById("btnCal").addEventListener("click", () => {
   const t = `Turni PV - calendario dei turni (aggiornato in automatico, niente da installare):\n${linkCalendario()}\n\n`
-    + `Aprilo e scegli il tuo nome. Per averlo come app con le notifiche: menu del browser (i tre puntini) → "Aggiungi a schermata Home", `
-    + `poi aprilo dall'icona e tocca "Attiva notifiche".`;
+    + `Aprilo con Chrome, scegli il tuo nome e segui i due tasti: "Installa" (mette l'icona sul telefono) e "Attiva" (notifiche).`;
   if(native && native.share) native.share(t); else showToast("Disponibile nell'app");
 });
 document.getElementById("btnCalCopia").addEventListener("click", async () => {
