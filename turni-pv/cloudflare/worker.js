@@ -185,7 +185,7 @@ async function getState(db, url) {
       GROUP BY from_name, accepted_by`).bind(inizioAnno()),
     db.prepare("SELECT * FROM proposte WHERE stato = 'attesa' OR creato_il > ? ORDER BY d1 DESC LIMIT 60").bind(Date.now() - 90 * 86400000),
     db.prepare("SELECT * FROM restituzioni WHERE stato = 'attesa' OR creato_il > ? ORDER BY creato_il DESC LIMIT 60").bind(Date.now() - 30 * 86400000),
-    db.prepare(`SELECT * FROM chat ORDER BY id DESC LIMIT ${CHAT_PAGINA}`),
+    db.prepare(`${CHAT_SEL} ORDER BY c.id DESC LIMIT ${CHAT_PAGINA}`),
   ]);
   const jolly = new Set((segs.riserve || []).filter((n) => !personeDa(segs, giorno).includes(n)));
   const turni = storici.results.map((r) => ({ id: r.d1, mese: r.mese, tipo: r.tipo, d1: r.d1, d2: r.d2, tit: r.tit, cam: r.cam,
@@ -270,7 +270,8 @@ async function createRequest(db, body) {
     db.prepare(BUMP),
   ]);
   if (ins.meta.changes === 1) {
-    await evento(db, who, `${who} chiede il cambio del turno ${quando(t)}: \u201C${nota}\u201D`).run();
+    await db.batch([evento(db, who, `${who} chiede il cambio del turno ${quando(t)}: \u201C${nota}\u201D`),
+      ...chatAuto(db, who, `\u{1F504} ${who} chiede il cambio del turno ${quando(t)}: \u201C${nota}\u201D`)]);
     return { ok: true, id };
   }
   const ov = await db.prepare("SELECT new_holder FROM overrides WHERE shift_id = ?").bind(shiftId).first();
@@ -314,7 +315,8 @@ async function acceptRequest(db, rid, body) {
     db.prepare(BUMP),
   ]);
   if (upd.meta.changes === 1) {
-    await evento(db, who, `${who} ha preso il turno ${r0.shift_label} al posto di ${r0.from_name}`).run();
+    await db.batch([evento(db, who, `${who} ha preso il turno ${r0.shift_label} al posto di ${r0.from_name}`),
+      ...chatAuto(db, who, `\u2705 ${who} ha preso il turno ${r0.shift_label} al posto di ${r0.from_name}`)]);
     return { ok: true, shift_label: r0.shift_label };
   }
   const r = await db.prepare("SELECT status FROM requests WHERE id = ?").bind(rid).first();
@@ -364,17 +366,25 @@ async function cambioGestore(db, id, body) {
 // ------------------------------------------------------------------ chat di gruppo
 
 const CHAT_PAGINA = 100, MAX_MSG = 1000;
-const msgRow = (m) => ({ id: m.id, ts: m.ts, autore: m.autore, testo: m.testo });
+const msgRow = (m) => ({ id: m.id, ts: m.ts, autore: m.autore, testo: m.testo, ...(m.auto ? { auto: 1 } : {}) });
+const CHAT_SEL = "SELECT c.*, a.id IS NOT NULL AS auto FROM chat c LEFT JOIN chat_auto a ON a.id = c.id";
+/** Messaggio automatico in chat (richieste di cambio e cambi accettati): parte anche la sua notifica. */
+function chatAuto(db, autore, testo) {
+  return [
+    db.prepare("INSERT INTO chat(ts, autore, testo) VALUES(?, ?, ?)").bind(Date.now(), autore, testo),
+    db.prepare("INSERT INTO chat_auto(id) VALUES(last_insert_rowid())"),
+  ];
+}
 
 /** Messaggi: ?dopo=<id> quelli nuovi, ?prima=<id> i 100 precedenti (per scorrere indietro). */
 async function leggiChat(db, url) {
   const dopo = Number(url.searchParams.get("dopo")), prima = Number(url.searchParams.get("prima"));
   if (Number.isInteger(dopo) && dopo >= 0 && url.searchParams.has("dopo")) {
-    const { results } = await db.prepare(`SELECT * FROM chat WHERE id > ? ORDER BY id LIMIT ${CHAT_PAGINA * 2}`).bind(dopo).all();
+    const { results } = await db.prepare(`${CHAT_SEL} WHERE c.id > ? ORDER BY c.id LIMIT ${CHAT_PAGINA * 2}`).bind(dopo).all();
     return { messaggi: results.map(msgRow) };
   }
   const lim = Number.isInteger(prima) && prima > 0 ? prima : Number.MAX_SAFE_INTEGER;
-  const { results } = await db.prepare(`SELECT * FROM chat WHERE id < ? ORDER BY id DESC LIMIT ${CHAT_PAGINA}`).bind(lim).all();
+  const { results } = await db.prepare(`${CHAT_SEL} WHERE c.id < ? ORDER BY c.id DESC LIMIT ${CHAT_PAGINA}`).bind(lim).all();
   return { messaggi: results.reverse().map(msgRow), altri: results.length === CHAT_PAGINA };
 }
 
@@ -470,6 +480,7 @@ async function decidiRestituzione(db, rid, azione, body) {
     db.prepare("INSERT OR REPLACE INTO overrides(shift_id, original_holder, new_holder, from_request) VALUES(?, ?, ?, ?)").bind(q.shift_id, q.da, q.a, cid),
     db.prepare(BUMP),
     evento(db, who, `${q.a} restituisce un turno a ${q.da}: prende il turno ${q.shift_label} al posto di ${q.da}`),
+    ...chatAuto(db, q.a, `\u2705 ${q.a} restituisce un turno a ${q.da}: prende il turno ${q.shift_label} al posto di ${q.da}`),
   ]);
   return { ok: true, changes: upd.meta.changes };
 }

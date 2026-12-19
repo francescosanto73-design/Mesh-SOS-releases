@@ -67,6 +67,8 @@ Crediti e debiti si azzerano ogni 1° gennaio (contano i cambi accettati dall'in
 **Chat di gruppo.** Scheda "Chat": messaggi a tutti (massimo 1000 caratteri), conservati per sempre nel database D1
 (tabella `chat`). Ogni messaggio arriva come notifica a tutti gli altri (canale Android "Chat"); con la chat aperta i
 messaggi nuovi compaiono ogni pochi secondi, e il numero sulla scheda conta quelli non letti.
+Le richieste di cambio e i cambi accettati (anche le restituzioni) scrivono in chat un messaggio automatico
+(tabella `chat_auto`, mostrato centrato e tratteggiato), con la sua notifica, oltre alla notifica del cambio.
 
 **Persone di riserva.** Nelle impostazioni (sezione "Persone di riserva") l'amministratore aggiunge chi non è nella
 sequenza ma all'occorrenza copre un turno: può sceglierla come profilo, prendere turni liberi e accettare cambi, e chi
