@@ -14,6 +14,8 @@
 //   POST /api/turni/<id>/assegna            -> assegna o libera un turno infrasettimanale (codice impostazioni)
 //   POST /api/rotazione                     -> nuova sequenza dei turni, da una data in poi (codice impostazioni)
 //   GET  /app/version.json, /app/<nome>.apk -> aggiornamenti dell'app, dal branch turni-pv-dist
+//   GET  /c/#<codice gruppo>                -> pagina "solo calendario" (installabile, con notifiche web)
+//   GET  /api/web/chiave, /api/web/notifiche; POST /api/web/iscrivi, /api/web/disiscrivi (codice gruppo)
 //
 // Calendario perpetuo: i turni passati restano quelli salvati (tabella turni); dalla prima
 // sequenza in poi (tabella rotazione) sono calcolati con la regola di calendario.js.
@@ -22,6 +24,10 @@
 // che sta nel secret TURNI_ADMIN_CODE.
 
 import { inviaPush } from "./push.js";
+import { chiavePubblica, iscrivi, disiscrivi, svegliaWeb } from "./webpush.js";
+import { ICON_192, ICON_512 } from "./icone.js";
+import PAGINA from "./pagina.html";
+import SW from "./sw.txt";
 import { turniAssegnati, turniTra, turnoGenerato, toDate, ymd, addDays } from "./calendario.js";
 
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -812,11 +818,53 @@ if (c) {
 } else document.getElementById("ko").hidden = false;
 </script></body></html>`;
 
+/** Pagina "solo calendario": novita per tutti da mostrare nella notifica, e il promemoria del proprio turno
+ *  (dalle 17 alle 24, per il turno che inizia domani). */
+async function notificheWeb(db, url) {
+  const dopo = Number(url.searchParams.get("dopo")) || 0, per = String(url.searchParams.get("per") || "");
+  const { results } = await db.prepare(`SELECT e.id, e.autore, e.testo FROM eventi e LEFT JOIN eventi_per p ON p.evento_id = e.id
+    WHERE e.id > ? AND p.per IS NULL ORDER BY e.id DESC LIMIT 5`).bind(dopo).all();
+  const max = await db.prepare("SELECT MAX(id) AS m FROM eventi").first("m");
+  const out = { eventi: results.reverse().filter((e) => !per || e.autore !== per), max: max || dopo, promemoria: null };
+  if (per && oraRoma() >= 17) out.promemoria = (await turniDiDomani(db)).find((t) => t.chi === per) || null;
+  return out;
+}
+const oraRoma = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+
+/** Turni che iniziano domani, con chi li fa davvero (cambi compresi) e il testo del promemoria. */
+async function turniDiDomani(db) {
+  const domani = ymd(addDays(toDate(oggi()), 1));
+  const st = await getState(db, new URL("https://x/"));
+  const WDL = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
+  const MS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+  const g = (s) => { const d = toDate(s); return `${WDL[d.getUTCDay()]} ${d.getUTCDate()} ${MS[d.getUTCMonth()]}`; };
+  return st.turni.filter((t) => t.d1 === domani).map((t) => {
+    const ov = st.overrides[t.id];
+    const chi = (ov ? ov.newHolder : t.cam) || t.tit || "";
+    const inizio = t.tipo === "s/d" && !t.anticipo ? "12:00" : "20:00";
+    return { id: `${t.id}:${chi}`, chi, testo: `Turno dalle ${inizio} di ${g(t.d1)} alle 20:00 di ${g(t.d2)}.` };
+  }).filter((t) => t.chi);
+}
+
+const PAGINA_HDR = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" };
+const png = (b64) => new Response(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+const MANIFEST = JSON.stringify({ name: "Turni PV", short_name: "Turni PV", description: "Calendario dei turni", scope: "/c/",
+  display: "standalone", background_color: "#f4f1ec", theme_color: "#1f6f5c", lang: "it",
+  icons: [{ src: "/c/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "/c/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }] });
+
 export default {
+  // Ogni sera (alle 18 ora italiana) il promemoria a chi ha un turno che inizia domani, sulla pagina "solo calendario".
+  async scheduled(event, env, ctx) {
+    if (oraRoma() !== 18) return; // il cron gira alle 16 e alle 17 UTC: una delle due e le 18 in Italia (ora legale o solare)
+    const domani = await turniDiDomani(env.DB);
+    if (domani.length) ctx.waitUntil(svegliaWeb(env.DB, (d) => domani.some((t) => t.chi === d.persona)).catch((e) => console.log("Promemoria:", e && e.message)));
+  },
   async fetch(req, env, ctx) {
     const res = await route(req, env);
     // Dopo ogni modifica riuscita, la novita parte subito verso i telefoni (senza far aspettare chi l'ha fatta).
-    if (req.method === "POST" && res.status === 200 && !new URL(req.url).pathname.endsWith("/api/admin") && ctx) {
+    const pp = new URL(req.url).pathname;
+    if (req.method === "POST" && res.status === 200 && !pp.endsWith("/api/admin") && !pp.startsWith("/api/web/") && ctx) {
       ctx.waitUntil(inviaPush(env).catch((e) => console.log("Push:", e && e.message)));
     }
     return res;
@@ -837,6 +885,16 @@ async function route(req, env) {
           return json(200, await leggiChat(env.DB, url));
         }
         if (path.startsWith("/app/")) return await serveUpdate(path.slice(5), url);
+        if (path === "/c") return new Response(null, { status: 301, headers: { Location: "/c/" } });
+        if (path === "/c/") return new Response(PAGINA, { headers: PAGINA_HDR });
+        if (path === "/c/sw.js") return new Response(SW, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/c/" } });
+        if (path === "/c/manifest.webmanifest") return new Response(MANIFEST, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
+        if (path === "/c/icon-192.png") return png(ICON_192);
+        if (path === "/c/icon-512.png") return png(ICON_512);
+        if (path === "/api/web/chiave" || path === "/api/web/notifiche") {
+          if (!(await authorized(req, env))) return json(401, { error: "Codice gruppo errato" });
+          return json(200, path.endsWith("chiave") ? { chiave: await chiavePubblica(env.DB) } : await notificheWeb(env.DB, url));
+        }
         if (path === "/invito") {
           return new Response(INVITO, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" } });
@@ -847,6 +905,8 @@ async function route(req, env) {
         if (!path.startsWith("/api/")) return json(404, { error: "Non trovato" });
         if (!(await authorized(req, env))) return json(401, { error: "Codice gruppo errato" });
         const body = await readBody(req);
+        if (path === "/api/web/iscrivi") return json(200, await iscrivi(env.DB, body, url.origin));
+        if (path === "/api/web/disiscrivi") return json(200, await disiscrivi(env.DB, body));
         if (path === "/api/requests") return json(200, await createRequest(env.DB, body));
         if (path === "/api/chat") return json(200, await scriviChat(env.DB, body));
         if (path === "/api/admin") { await checkAdmin(env, body); return json(200, { ok: true }); }

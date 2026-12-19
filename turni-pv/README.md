@@ -70,6 +70,14 @@ messaggi nuovi compaiono ogni pochi secondi, e il numero sulla scheda conta quel
 Le richieste di cambio e i cambi accettati (anche le restituzioni) scrivono in chat un messaggio automatico
 (tabella `chat_auto`, mostrato centrato e tratteggiato), con la sua notifica, oltre alla notifica del cambio.
 
+**Pagina "solo calendario" (senza app).** `https://<server>/c/#<codice gruppo>`: per chi non installa l'APK
+(anche iPhone). Mostra il calendario aggiornato con filtro per persona; dalle impostazioni dell'app
+(Collegamento al server) l'amministratore condivide il link. Con "Aggiungi a schermata Home" diventa un'icona
+con notifiche web: le novità per tutti (non a chi le ha fatte) e, ogni sera alle 18, il promemoria a chi ha un
+turno che inizia il giorno dopo (cron del Worker alle 16 e 17 UTC). Notifiche Web Push standard: le chiavi VAPID
+si generano da sole e restano nel database (meta `vapid`); le iscrizioni stanno in `web_push`. Le notifiche
+partono senza contenuto e il service worker chiede al server cosa mostrare (`/api/web/notifiche`).
+
 **Persone di riserva.** Nelle impostazioni (sezione "Persone di riserva") l'amministratore aggiunge chi non è nella
 sequenza ma all'occorrenza copre un turno: può sceglierla come profilo, prendere turni liberi e accettare cambi, e chi
 gestisce i turni può passarle un turno. Nel riepilogo compare solo negli anni in cui ha turni.

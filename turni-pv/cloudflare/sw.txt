@@ -1,0 +1,68 @@
+// Service worker della pagina "solo calendario" (/c/).
+// Le notifiche arrivano senza contenuto: qui si chiede al server cosa c'e di nuovo e lo si mostra.
+"use strict";
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+
+function idb() {
+  return new Promise((ok, ko) => {
+    const q = indexedDB.open("turnipv", 1);
+    q.onupgradeneeded = () => q.result.createObjectStore("kv");
+    q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error);
+  });
+}
+async function get(k) { const db = await idb(); return new Promise((ok) => { const r = db.transaction("kv").objectStore("kv").get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); }); }
+async function set(k, v) { const db = await idb(); return new Promise((ok) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = ok; t.onerror = ok; }); }
+
+const ICONA = "/c/icon-192.png";
+
+async function mostraNovita() {
+  const cfg = await get("cfg");
+  if (!cfg || !cfg.codice) return self.registration.showNotification("Turni PV", { body: "Il calendario è cambiato.", icon: ICONA, tag: "turnipv" });
+  const dopo = (await get("ultimo")) || 0;
+  let d = null;
+  try {
+    const r = await fetch(`/api/web/notifiche?dopo=${encodeURIComponent(dopo)}&per=${encodeURIComponent(cfg.persona || "")}`,
+      { headers: { "X-Turni-Code": cfg.codice }, cache: "no-store" });
+    if (r.ok) d = await r.json();
+  } catch (e) {}
+  if (!d) return self.registration.showNotification("Turni PV", { body: "Il calendario è cambiato: aprilo per vedere.", icon: ICONA, tag: "turnipv" });
+  if (d.max) await set("ultimo", d.max);
+  const mostrate = [];
+  for (const e of (d.eventi || []).slice(-3)) {
+    mostrate.push(self.registration.showNotification("Turni PV", { body: e.testo, icon: ICONA, tag: "ev" + e.id, data: { url: "/c/" } }));
+  }
+  if (d.promemoria && (await get("promemoria")) !== d.promemoria.id) {
+    await set("promemoria", d.promemoria.id);
+    mostrate.push(self.registration.showNotification("Domani tocca a te", { body: d.promemoria.testo, icon: ICONA, tag: "prom" + d.promemoria.id, data: { url: "/c/" } }));
+  }
+  // Ogni notifica ricevuta deve mostrare qualcosa (lo chiedono i browser): se non c'era niente di nuovo, un avviso generico.
+  if (!mostrate.length) mostrate.push(self.registration.showNotification("Turni PV", { body: "Il calendario è stato aggiornato.", icon: ICONA, tag: "turnipv" }));
+  return Promise.all(mostrate);
+}
+
+self.addEventListener("push", (e) => e.waitUntil(mostraNovita()));
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const tutte = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of tutte) if (new URL(c.url).pathname.startsWith("/c/") && "focus" in c) return c.focus();
+    return self.clients.openWindow("/c/");
+  })());
+});
+
+// Pagina disponibile anche senza rete (ultima versione vista).
+self.addEventListener("fetch", (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname !== "/c/") return;
+  e.respondWith((async () => {
+    try {
+      const r = await fetch(e.request);
+      if (r.ok) { const c = await caches.open("turnipv"); await c.put("/c/", r.clone()); }
+      return r;
+    } catch (err) {
+      return (await caches.match("/c/")) || Response.error();
+    }
+  })());
+});
