@@ -139,6 +139,7 @@ main{padding-bottom:48px;}
 .sum-bar-fill.todo{opacity:.3; border-radius:0 5px 5px 0;}
 .sum-bar-fill.done{border-radius:5px 0 0 5px;}
 .sum-count{font-family:var(--mono); font-weight:700; font-size:.82rem; width:52px; text-align:center; flex:0 0 auto;}
+.sum-count small{display:block; font-size:.6rem; font-weight:500; color:var(--fg-muted); white-space:nowrap;}
 .sum-count.todo{color:var(--fg-muted); font-weight:600;}
 .sum-head{display:flex; justify-content:flex-end; gap:10px; font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; color:var(--fg-muted); margin:-4px 0 8px;}
 .sum-head span{width:52px; text-align:center; white-space:nowrap; line-height:1.2;}
@@ -315,7 +316,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
         <h2 class="sec">Turni per persona</h2>
         <div class="yearrow" id="sumYears"></div>
         <div id="sumBars"></div>
-        <p class="note" style="margin-top:12px">Per ogni persona: turni gia <strong>fatti</strong> e turni <strong>da fare</strong> nell'anno scelto, assegnati a chi li fa davvero (cambi accettati compresi). L'anno e quello del mese sotto cui il turno compare nel calendario.</p>
+        <p class="note" style="margin-top:12px">Per ogni persona: turni gia <strong>fatti</strong> e turni <strong>da fare</strong> nell'anno scelto, con il numero di notti (weekend e festivo: 1 notte; venerdi festivo attaccato al weekend: 2 notti), assegnati a chi li fa davvero (cambi accettati compresi). L'anno e quello del mese sotto cui il turno compare nel calendario.</p>
       </div>
       <div class="sum-card">
         <h2 class="sec">Legenda</h2>
@@ -890,9 +891,16 @@ function renderSummary(){
   yr.innerHTML = years.map(y => `<div class="chip" data-year="${y}" aria-pressed="${y===sumYear}">${y}</div>`).join("");
   yr.querySelectorAll(".chip").forEach(el => el.addEventListener("click", () => { sumYear = +el.dataset.year; renderSummary(); }));
   // Fatti: turni gia finiti (fino a ieri). Da fare: in corso o futuri.
-  const done = {}, todo = {};
+  // Notti di un turno: dal giorno d'inizio a quello di fine (weekend 1, festivo 1, venerdi festivo + weekend 2).
+  const done = {}, todo = {}, nDone = {}, nTodo = {};
+  const notti = r => Math.max(1, Math.round((r.dd2 - r.dd1) / 86400000));
   const inYear = rows.filter(r => yearOf(r) === sumYear);
-  inYear.forEach(r => { const p = assignedPerson(r) || "Liberi"; const bag = r.dd2 < today ? done : todo; bag[p] = (bag[p] || 0) + 1; });
+  inYear.forEach(r => {
+    const p = assignedPerson(r) || "Liberi", fatto = r.dd2 < today;
+    const bag = fatto ? done : todo, nb = fatto ? nDone : nTodo;
+    bag[p] = (bag[p] || 0) + 1; nb[p] = (nb[p] || 0) + notti(r);
+  });
+  const cella = (n, nt, cls) => `<div class="sum-count ${cls} mono">${n || 0}<small>${nt || 0} ${nt === 1 ? "notte" : "notti"}</small></div>`;
   // Le persone della sequenza, piu chi ha fatto turni in quell'anno e non c'e piu (cosi i totali tornano).
   // Solo le persone della sequenza attuale (chi non c'e piu, es. Vittoria, non compare), piu i turni liberi.
   // Le persone di riserva compaiono solo se in quell'anno hanno turni.
@@ -909,12 +917,12 @@ function renderSummary(){
         <div class="sum-bar-fill done" style="width:${(done[n]||0)/max*100}%; background:${colorOf(n)}"></div>
         <div class="sum-bar-fill todo" style="width:${(todo[n]||0)/max*100}%; background:${colorOf(n)}"></div>
       </div>
-      <div class="sum-count mono">${done[n] || 0}</div>
-      <div class="sum-count todo mono">${todo[n] || 0}</div>
+      ${cella(done[n], nDone[n], "")}
+      ${cella(todo[n], nTodo[n], "todo")}
     </div>`).join("") + `
     <div class="sum-row sum-total">
       <div class="sum-name">Totale</div><div class="sum-bar-track" style="background:none"></div>
-      <div class="sum-count mono">${sd}</div><div class="sum-count todo mono">${st}</div>
+      ${cella(sd, all.reduce((a, n) => a + (nDone[n] || 0), 0), "")}${cella(st, all.reduce((a, n) => a + (nTodo[n] || 0), 0), "todo")}
     </div>` : `<div class="empty">Nessun dato.</div>`;
 }
 
