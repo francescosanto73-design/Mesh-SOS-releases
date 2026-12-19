@@ -293,6 +293,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
           <span>Mostra anche i turni passati</span>
           <div class="switch" id="togglePassati" aria-pressed="false" role="switch" tabindex="0"></div>
         </div>
+        <div id="ricalcBox" hidden style="margin-top:6px"><button class="btn" id="btnRicalcola">Ricalcola settimane</button></div>
       </div>
       <details class="sez" id="sezProp"><summary><span id="propTitolo">Aggiungi un turno fatto da te</span><span class="badge-in" id="propCount"></span></summary><div class="in"><div id="propForm">
         <p class="note">Ti fermi un giorno in piu o fai una notte infrasettimanale non prevista? Indica la notte: il turno entra nel
@@ -586,7 +587,9 @@ let showPassati = false;
 localStorage.removeItem("turnipv_solo_miei");
 let currentTab = "tab-cal";
 let updateInfo = null;
-const today = new Date(); today.setHours(0,0,0,0);
+let today = new Date(); today.setHours(0,0,0,0);
+/** L'app puo restare aperta per giorni: "oggi" va riletto, se no distanze e turno in corso restano indietro. */
+function aggiornaOggi(){ const d = new Date(); d.setHours(0,0,0,0); const cambiato = +d !== +today; today = d; return cambiato; }
 const isAdm = () => me === ADMIN;
 // Sul telefono dell'amministratore il codice resta salvato: impostazioni e approvazioni non lo chiedono piu.
 // Vale anche per chi fa turni e gestisce il calendario (es. Graziella), se ha scelto di ricordarlo.
@@ -640,6 +643,7 @@ async function refresh(){
   if(refreshing) return;
   refreshing = true;
   try{
+    aggiornaOggi();
     const prevEv = maxEvento();
     const r = await api("GET", "/api/state" + (fino ? "?fino=" + fino : ""));
     if(r.status === 200 && r.data){
@@ -983,7 +987,15 @@ document.getElementById("btnNovAzzera").addEventListener("click", async () => {
   await refresh();
 });
 
-function renderCal(){ buildChips(); renderHero(); renderList(); renderProposte(); }
+function renderCal(){ document.getElementById("ricalcBox").hidden = !isAdm(); buildChips(); renderHero(); renderList(); renderProposte(); }
+document.getElementById("btnRicalcola").addEventListener("click", async () => {
+  const b = document.getElementById("btnRicalcola"); b.disabled = true;
+  aggiornaOggi();
+  await refresh(); renderAll();
+  b.disabled = false;
+  showToast(online === false ? "Server non raggiungibile: ricalcolato con i dati salvati." : "Settimane ricalcolate con i turni aggiornati.");
+});
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && aggiornaOggi()) renderAll(); });
 
 // ---------------------------------------------------------------------
 // Proposte di turno (chiunque propone, l'amministratore approva)
