@@ -48,3 +48,6 @@ DELETE FROM turni WHERE d1 = '2026-08-15' AND tit = 'Vittoria';
 
 -- Messaggi automatici in chat (richieste di cambio e cambi accettati)
 CREATE TABLE IF NOT EXISTS chat_auto(id INTEGER PRIMARY KEY);
+
+-- Pagina "solo calendario": iscrizioni alle notifiche web (persona = chi si e scelto sulla pagina)
+CREATE TABLE IF NOT EXISTS web_push(endpoint TEXT PRIMARY KEY, persona TEXT, creato_il INTEGER NOT NULL);

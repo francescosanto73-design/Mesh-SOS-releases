@@ -87,6 +87,10 @@ jobs:
           compatibility_date = "2025-01-01"
           workers_dev = true
 
+          # Promemoria serale della pagina "solo calendario" (alle 18 italiane: 16 UTC d'estate, 17 d'inverno)
+          [triggers]
+          crons = ["0 16 * * *", "0 17 * * *"]
+
           [[d1_databases]]
           binding = "DB"
           database_name = "turni-pv"

@@ -3,6 +3,8 @@
 // nulla (i telefoni restano col controllo ogni ~15 minuti), ma il segno di "gia inviato" avanza lo stesso,
 // cosi quando lo si configura non partono notifiche vecchie.
 
+import { svegliaWeb } from "./webpush.js";
+
 const SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 const RECENTI_MS = 15 * 60 * 1000;
 let cache = null; // { email, token, exp }
@@ -55,6 +57,9 @@ export async function inviaPush(env) {
     "INSERT OR IGNORE INTO meta(k, v) SELECT 'push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM eventi");
   const chat = await nuovi(db, "chat_push_last", "SELECT * FROM chat WHERE id > ? ORDER BY id LIMIT 20",
     "INSERT OR IGNORE INTO meta(k, v) SELECT 'chat_push_last', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM chat");
+  // Pagina "solo calendario": le novita per tutti (non gli avvisi personali, da gestire nell'app), non a chi le ha fatte.
+  const perTutti = eventi.filter((e) => !e.per && Date.now() - e.ts < RECENTI_MS);
+  if (perTutti.length) await svegliaWeb(db, (d) => perTutti.some((e) => e.autore !== d.persona)).catch((e) => console.log("Web push:", e && e.message));
   if ((!eventi.length && !chat.length) || !env.FCM_SERVICE_ACCOUNT) return { inviati: 0 };
 
   const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT);

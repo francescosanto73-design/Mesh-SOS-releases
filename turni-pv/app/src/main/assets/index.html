@@ -394,6 +394,10 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
       <p class="note" style="margin-top:16px"><strong>Link di invito</strong>: mandalo nel gruppo di famiglia. Chi lo apre scarica l'app
         e la collega con un tocco, senza scrivere niente. Contiene il codice gruppo: mandalo solo a chi deve usare l'app.</p>
       <div class="row"><button class="btn primary" id="btnInvito">Condividi il link di invito</button><button class="btn" id="btnInvitoCopia">Copia</button></div>
+      <p class="note" style="margin-top:16px"><strong>Link "solo calendario"</strong>: per chi non deve installare l'app. Si apre nel browser
+        (anche su iPhone), mostra il calendario sempre aggiornato con il filtro per persona, e con "Aggiungi a schermata Home" diventa un'icona
+        con le notifiche dei cambi e il promemoria la sera prima del proprio turno. Contiene il codice gruppo: mandalo solo in famiglia.</p>
+      <div class="row"><button class="btn primary" id="btnCal">Condividi il link del calendario</button><button class="btn" id="btnCalCopia">Copia</button></div>
     </div>
     </div></details>
     <div id="rotBox" hidden><details class="sez"><summary>Sequenza dei turni</summary><div class="in">
@@ -1835,6 +1839,16 @@ function linkInvito(){ return cfg.server.replace(/\/+$/, "") + "/invito#" + enco
 document.getElementById("btnInvito").addEventListener("click", () => {
   const t = `Turni PV: apri questo link dal telefono per scaricare l'app e collegarla:\n${linkInvito()}`;
   if(native && native.share) native.share(t); else showToast("Disponibile nell'app");
+});
+function linkCalendario(){ return cfg.server.replace(/\/+$/, "") + "/c/#" + encodeURIComponent(cfg.code); }
+document.getElementById("btnCal").addEventListener("click", () => {
+  const t = `Turni PV - calendario dei turni (aggiornato in automatico, niente da installare):\n${linkCalendario()}\n\n`
+    + `Aprilo e scegli il tuo nome. Per averlo come app con le notifiche: menu del browser → "Aggiungi a schermata Home" `
+    + `(su iPhone: Condividi → "Aggiungi alla schermata Home"), poi aprilo dall'icona e tocca "Attiva notifiche".`;
+  if(native && native.share) native.share(t); else showToast("Disponibile nell'app");
+});
+document.getElementById("btnCalCopia").addEventListener("click", async () => {
+  try{ await navigator.clipboard.writeText(linkCalendario()); showToast("Link copiato."); }catch(e){ if(native && native.share) native.share(linkCalendario()); }
 });
 document.getElementById("btnInvitoCopia").addEventListener("click", async () => {
   try{ await navigator.clipboard.writeText(linkInvito()); showToast("Link copiato."); }
