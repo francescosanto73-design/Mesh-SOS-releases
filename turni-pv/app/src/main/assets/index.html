@@ -1842,8 +1842,7 @@ document.getElementById("btnInvito").addEventListener("click", () => {
 });
 function linkCalendario(){ return cfg.server.replace(/\/+$/, "") + "/c/#" + encodeURIComponent(cfg.code); }
 document.getElementById("btnCal").addEventListener("click", () => {
-  const t = `Turni PV - calendario dei turni (aggiornato in automatico, niente da installare):\n${linkCalendario()}\n\n`
-    + `Aprilo con Chrome, scegli il tuo nome e segui i due tasti: "Installa" (mette l'icona sul telefono) e "Attiva" (notifiche).`;
+  const t = `Turni PV - calendario dei turni\n${linkCalendario()}\n1.Premi sul link qui sopra\n2.Scegli il tuo nome\n3.Premi su Installa\n4.Premi su Abilita notifiche\nTroverai la nuova icona sul telefono con i turni aggiornati.`;
   if(native && native.share) native.share(t); else showToast("Disponibile nell'app");
 });
 document.getElementById("btnCalCopia").addEventListener("click", async () => {
