@@ -45,3 +45,6 @@ INSERT OR IGNORE INTO meta(k, v) SELECT 'chat_push_last', CAST(COALESCE(MAX(id),
 UPDATE meta SET v = CAST(v AS INTEGER) + 1 WHERE k = 'rev' AND EXISTS (SELECT 1 FROM turni WHERE d1 = '2026-08-15' AND tit = 'Vittoria');
 DELETE FROM overrides WHERE shift_id = '2026-08-15' AND EXISTS (SELECT 1 FROM turni WHERE d1 = '2026-08-15' AND tit = 'Vittoria');
 DELETE FROM turni WHERE d1 = '2026-08-15' AND tit = 'Vittoria';
+
+-- Messaggi automatici in chat (richieste di cambio e cambi accettati)
+CREATE TABLE IF NOT EXISTS chat_auto(id INTEGER PRIMARY KEY);

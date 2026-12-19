@@ -63,6 +63,8 @@ main{padding-bottom:48px;}
 .chat-day{align-self:center; font-size:.7rem; font-weight:700; color:var(--fg-muted); background:var(--surface-2); padding:3px 10px; border-radius:10px; margin:8px 0 2px;}
 .msg-b{max-width:82%; align-self:flex-start; background:var(--surface); border:1px solid var(--border); border-radius:12px 12px 12px 4px; padding:7px 10px;}
 .msg-b.mio{align-self:flex-end; background:color-mix(in srgb, var(--accent) 16%, var(--surface)); border-radius:12px 12px 4px 12px;}
+.msg-b.auto{align-self:center; max-width:92%; background:var(--surface-2); border-style:dashed; border-radius:12px; text-align:center;}
+.msg-b.auto .tx{font-size:.82rem;}
 .msg-b .chi{font-size:.72rem; font-weight:700; display:flex; align-items:center; gap:5px; margin-bottom:2px;}
 .msg-b .tx{font-size:.9rem; white-space:pre-wrap; overflow-wrap:anywhere;}
 .msg-b .ora{font-size:.65rem; color:var(--fg-muted); text-align:right; margin-top:2px;}
@@ -1292,7 +1294,8 @@ function renderChat(inFondo){
   for(const m of chatMsgs){
     const g = giornoChat(m.ts);
     if(g !== giorno){ html += `<div class="chat-day">${esc(g)}</div>`; giorno = g; }
-    const mio = me && m.autore === me, ora = new Date(m.ts).toTimeString().slice(0, 5);
+    const mio = me && m.autore === me && !m.auto, ora = new Date(m.ts).toTimeString().slice(0, 5);
+    if(m.auto){ html += `<div class="msg-b auto"><div class="tx">${esc(m.testo)}</div><div class="ora">${ora}</div></div>`; continue; }
     html += `<div class="msg-b ${mio ? "mio" : ""}">${mio ? "" : `<div class="chi">${m.autore === ADMIN ? "&#9881;" : personDot(m.autore)}${esc(m.autore)}</div>`}
       <div class="tx">${esc(m.testo)}</div><div class="ora">${ora}</div></div>`;
   }
