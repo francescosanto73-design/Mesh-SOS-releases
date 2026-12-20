@@ -215,7 +215,7 @@ function disegna(){
     if(inCorso) tag.push(`<span class="tag oggi">in corso</span>`);
     if(r.anticipo) tag.push(`<span class="tag festivo">dalle 20:00 di ${esc(r.anticipo)}</span>`);
     if(r.fest) tag.push(`<span class="tag festivo">${esc(r.fest.split(";")[0].trim())}</span>`);
-    if(r.tipo === "infrasettimanale") tag.push(`<span class="tag infra">infrasettimanale</span>`);
+    if(r.tipo === "infrasettimanale") tag.push(`<span class="tag infra">${r.supporto ? "supporto" : r.proposto_da ? "aggiunto" : "infrasettimanale"}</span>`);
     if(libero) tag.push(`<span class="tag libero">libero</span>`);
     if(cam && r.tit && cam !== r.tit) tag.push(`<span class="tag cambio">cambio: ${esc(cam)} al posto di ${esc(r.tit)}</span>`);
     const mesi = r.dd1.getMonth() === r.dd2.getMonth() ? MESI[r.dd1.getMonth()] : MESI[r.dd1.getMonth()] + "-" + MESI[r.dd2.getMonth()];
