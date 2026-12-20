@@ -133,14 +133,10 @@ main{padding-bottom:48px;}
 .swap-card{padding:12px 14px; margin-bottom:8px;}
 .sum-row{display:flex; align-items:center; gap:10px; margin-bottom:12px;}
 .sum-row:last-child{margin-bottom:0;}
-.sum-name{width:92px; font-size:.82rem; font-weight:700; display:flex; align-items:center; gap:6px; flex:0 0 auto;}
-.sum-bar-track{flex:1; height:10px; border-radius:5px; background:var(--surface-2); overflow:hidden;}
-.sum-bar-fill{height:100%; border-radius:5px;}
-.sum-bar-track{display:flex;}
-.sum-bar-fill.todo{opacity:.3; border-radius:0 5px 5px 0;}
-.sum-bar-fill.done{border-radius:5px 0 0 5px;}
+.sum-name{flex:1; min-width:0; font-size:.82rem; font-weight:700; display:flex; align-items:center; gap:6px;}
 .sum-count{font-family:var(--mono); font-weight:700; font-size:.82rem; width:52px; text-align:center; flex:0 0 auto;}
 .sum-count small{display:block; font-size:.6rem; font-weight:500; color:var(--fg-muted); white-space:nowrap;}
+.sum-count.extra{color:var(--accent);}
 .sum-count.todo{color:var(--fg-muted); font-weight:600;}
 .sum-head{display:flex; justify-content:flex-end; gap:10px; font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; color:var(--fg-muted); margin:-4px 0 8px;}
 .sum-head span{width:52px; text-align:center; white-space:nowrap; line-height:1.2;}
@@ -317,7 +313,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
         <h2 class="sec">Turni per persona</h2>
         <div class="yearrow" id="sumYears"></div>
         <div id="sumBars"></div>
-        <p class="note" style="margin-top:12px">Per ogni persona: turni gia <strong>fatti</strong> e turni <strong>da fare</strong> nell'anno scelto, con il numero di notti (weekend e festivo: 1 notte; venerdi festivo attaccato al weekend: 2 notti), assegnati a chi li fa davvero (cambi accettati compresi). L'anno e quello del mese sotto cui il turno compare nel calendario.</p>
+        <p class="note" style="margin-top:12px">Per ogni persona: turni gia <strong>fatti</strong> e turni <strong>da fare</strong> nell'anno scelto, con il numero di notti (weekend e festivo: 1 notte; venerdi festivo attaccato al weekend: 2 notti). <strong>Notti extra</strong>: notti dei turni volontari (aggiunti con "Aggiungi un turno fatto da te"); contano nelle notti fatte ma non scalano i turni da fare. Turni assegnati a chi li fa davvero (cambi accettati compresi). L'anno e quello del mese sotto cui il turno compare nel calendario.</p>
       </div>
       <div class="sum-card">
         <h2 class="sec">Legenda</h2>
@@ -904,37 +900,40 @@ function renderSummary(){
   yr.querySelectorAll(".chip").forEach(el => el.addEventListener("click", () => { sumYear = +el.dataset.year; renderSummary(); }));
   // Fatti: turni gia finiti (fino a ieri). Da fare: in corso o futuri.
   // Notti di un turno: dal giorno d'inizio a quello di fine (weekend 1, festivo 1, venerdi festivo + weekend 2).
-  const done = {}, todo = {}, nDone = {}, nTodo = {};
+  // Turni volontari (aggiunti con "Aggiungi un turno fatto da te", approvati): le loro notti vanno in "Notti extra"
+  // e nel totale delle notti fatte, ma non contano come turni e non scalano quelli da fare.
+  const done = {}, todo = {}, nDone = {}, nTodo = {}, extra = {};
   const notti = r => Math.max(1, Math.round((r.dd2 - r.dd1) / 86400000));
   const inYear = rows.filter(r => yearOf(r) === sumYear);
   inYear.forEach(r => {
     const p = assignedPerson(r) || "Liberi", fatto = r.dd2 < today;
+    if(r.proposto_da){
+      extra[p] = (extra[p] || 0) + notti(r);
+      if(fatto) nDone[p] = (nDone[p] || 0) + notti(r);
+      return;
+    }
     const bag = fatto ? done : todo, nb = fatto ? nDone : nTodo;
     bag[p] = (bag[p] || 0) + 1; nb[p] = (nb[p] || 0) + notti(r);
   });
-  const cella = (n, nt, cls) => `<div class="sum-count ${cls} mono">${n || 0}<small>${nt || 0} ${nt === 1 ? "notte" : "notti"}</small></div>`;
-  // Le persone della sequenza, piu chi ha fatto turni in quell'anno e non c'e piu (cosi i totali tornano).
+  const nn = x => `${x || 0} ${x === 1 ? "notte" : "notti"}`;
+  const cella = (n, nt, cls) => `<div class="sum-count ${cls} mono">${n || 0}<small>${nn(nt)}</small></div>`;
+  const cellaExtra = x => `<div class="sum-count extra mono">${x || 0}<small>${x === 1 ? "notte" : "notti"}</small></div>`;
   // Solo le persone della sequenza attuale (chi non c'e piu, es. Vittoria, non compare), piu i turni liberi.
   // Le persone di riserva compaiono solo se in quell'anno hanno turni.
-  const all = names.filter(n => !riserve().includes(n) || done[n] || todo[n]);
+  const all = names.filter(n => !riserve().includes(n) || done[n] || todo[n] || extra[n]);
   if(done.Liberi || todo.Liberi) all.push("Liberi");
-  const tot = n => (done[n] || 0) + (todo[n] || 0);
-  const max = Math.max(1, ...all.map(tot));
-  const sd = all.reduce((a, n) => a + (done[n] || 0), 0), st = all.reduce((a, n) => a + (todo[n] || 0), 0);
+  const somma = o => all.reduce((a, n) => a + (o[n] || 0), 0);
   document.getElementById("sumBars").innerHTML = all.length ? `
-    <div class="sum-head"><span>fatti</span><span>da<br>fare</span></div>` + all.map(n => `
+    <div class="sum-head"><span>fatti</span><span>da<br>fare</span><span>notti<br>extra</span></div>` + all.map(n => `
     <div class="sum-row">
       <div class="sum-name">${n === "Liberi" ? "" : personDot(n)}${n === "Liberi" ? "<i>Liberi</i>" : esc(n)}</div>
-      <div class="sum-bar-track">
-        <div class="sum-bar-fill done" style="width:${(done[n]||0)/max*100}%; background:${colorOf(n)}"></div>
-        <div class="sum-bar-fill todo" style="width:${(todo[n]||0)/max*100}%; background:${colorOf(n)}"></div>
-      </div>
       ${cella(done[n], nDone[n], "")}
       ${cella(todo[n], nTodo[n], "todo")}
+      ${n === "Liberi" ? `<div class="sum-count extra"></div>` : cellaExtra(extra[n])}
     </div>`).join("") + `
     <div class="sum-row sum-total">
-      <div class="sum-name">Totale</div><div class="sum-bar-track" style="background:none"></div>
-      ${cella(sd, all.reduce((a, n) => a + (nDone[n] || 0), 0), "")}${cella(st, all.reduce((a, n) => a + (nTodo[n] || 0), 0), "todo")}
+      <div class="sum-name">Totale</div>
+      ${cella(somma(done), somma(nDone), "")}${cella(somma(todo), somma(nTodo), "todo")}${cellaExtra(somma(extra))}
     </div>` : `<div class="empty">Nessun dato.</div>`;
 }
 
