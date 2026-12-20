@@ -192,7 +192,7 @@ async function getState(db, url) {
       WHERE e.d1 <= ? ORDER BY e.d1`).bind(fino),
     db.prepare("SELECT * FROM periodi ORDER BY dal"),
     db.prepare("SELECT e.*, p.per FROM eventi e LEFT JOIN eventi_per p ON p.evento_id = e.id ORDER BY e.id DESC LIMIT 60"),
-    db.prepare(`SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' AND accepted_at >= ?
+    db.prepare(`SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' AND accepted_at >= ? ${NON_VOLONTARI}
       GROUP BY from_name, accepted_by`).bind(inizioAnno()),
     db.prepare("SELECT * FROM proposte WHERE stato = 'attesa' OR creato_il > ? ORDER BY d1 DESC LIMIT 60").bind(Date.now() - 90 * 86400000),
     db.prepare("SELECT * FROM restituzioni WHERE stato = 'attesa' OR creato_il > ? ORDER BY creato_il DESC LIMIT 60").bind(Date.now() - 30 * 86400000),
@@ -427,13 +427,18 @@ async function azzeraCambi(db) {
   return { ok: true, ...n.results[0] };
 }
 
+// I cambi sui turni volontari (aggiunti con una proposta, anche di supporto, o infrasettimanali presi dal calendario)
+// non creano crediti ne debiti.
+const NON_VOLONTARI = `AND shift_id NOT IN (SELECT id FROM extra_turni WHERE periodo LIKE 'proposta:%')
+  AND shift_id NOT IN (SELECT shift_id FROM volontari)`;
+
 // ------------------------------------------------------------------ restituzione dei turni
 
 /** Saldo tra due persone (positivo: "deve" deve turni ad "a"), senza le persone di riserva. */
 async function debito(db, segs, deve, a) {
   const jolly = new Set((segs.riserve || []).filter((n) => !personeDa(segs, oggi()).includes(n)));
   if (jolly.has(deve) || jolly.has(a)) return 0;
-  const { results } = await db.prepare(`SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' AND accepted_at >= ?3
+  const { results } = await db.prepare(`SELECT from_name, accepted_by, COUNT(*) AS n FROM requests WHERE status = 'accepted' AND accepted_at >= ?3 ${NON_VOLONTARI}
     AND ((from_name = ?1 AND accepted_by = ?2) OR (from_name = ?2 AND accepted_by = ?1)) GROUP BY from_name, accepted_by`).bind(deve, a, inizioAnno()).all();
   return results.reduce((s, r) => s + (r.from_name === deve ? r.n : -r.n), 0);
 }
