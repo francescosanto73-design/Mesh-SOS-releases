@@ -28,7 +28,7 @@ import { chiavePubblica, iscrivi, disiscrivi, svegliaWeb } from "./webpush.js";
 import { ICON_192, ICON_512 } from "./icone.js";
 import PAGINA from "./pagina.html";
 import SW from "./sw.txt";
-import { turniAssegnati, turniTra, turnoGenerato, toDate, ymd, addDays } from "./calendario.js";
+import { turniAssegnati, turniTra, turnoGenerato, venerdiFestivi, festivita, toDate, ymd, addDays } from "./calendario.js";
 
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const MAX_BODY = 16 * 1024;
@@ -149,12 +149,16 @@ function personeDa(segs, giorno) {
   return out;
 }
 
+const VENERDI = "venerdi";
 function extraRow(r) {
   const d2 = toDate(r.d2);
+  if (r.periodo === VENERDI && !r.motivo) r = { ...r, motivo: `Notte dopo ${festivita(+r.d1.slice(0, 4)).get(r.d1) || "festa"}` };
   return { id: r.id, d1: r.d1, d2: r.d2, tipo: "infrasettimanale", fest: "", tit: r.titolare || "", cam: "",
     libero: !r.titolare, periodo: r.periodo, motivo: r.motivo || "", proposto_da: r.proposto_da || "", proposta: false,
     // Volontario: aggiunto da chi lo fa (proposta approvata) o infrasettimanale libero preso dal calendario.
-    volontario: !!(r.proposto_da || r.volontario), supporto: /^x\d{4}-\d{2}-\d{2}-\d+$/.test(r.id), mese: `${MESI_LUNGHI[d2.getUTCMonth()]} ${d2.getUTCFullYear()}` };
+    // Notte del venerdì festivo (20:00 -> 12:00 del sabato): turno normale, mai volontario.
+    venerdi: r.periodo === VENERDI,
+    volontario: r.periodo !== VENERDI && !!(r.proposto_da || r.volontario), supporto: /^x\d{4}-\d{2}-\d{2}-\d+$/.test(r.id), mese: `${MESI_LUNGHI[d2.getUTCMonth()]} ${d2.getUTCFullYear()}` };
 }
 
 /** Il turno con questo id: infrasettimanale ("x" + data), salvato (passato) o calcolato. */
@@ -199,6 +203,16 @@ async function getState(db, url) {
     db.prepare(`${CHAT_SEL} ORDER BY c.id DESC LIMIT ${CHAT_PAGINA}`),
   ]);
   const jolly = new Set((segs.riserve || []).filter((n) => !personeDa(segs, giorno).includes(n)));
+  // Notti dei venerdì festivi: turni liberi a parte, creati la prima volta che compaiono nel calendario.
+  if (segs.length) {
+    const ids = new Set(extra.results.map((r) => r.id));
+    const nuove = venerdiFestivi(segs[0].dal > giorno ? segs[0].dal : ymd(addDays(toDate(giorno), -7)), fino).filter((v) => !ids.has("x" + v.d1));
+    if (nuove.length) {
+      await db.batch(nuove.map((v) => db.prepare("INSERT OR IGNORE INTO extra_turni(id, periodo, d1, d2, titolare) VALUES(?, ?, ?, ?, NULL)")
+        .bind("x" + v.d1, VENERDI, v.d1, v.d2)));
+      for (const v of nuove) extra.results.push({ id: "x" + v.d1, periodo: VENERDI, d1: v.d1, d2: v.d2, titolare: null });
+    }
+  }
   const turni = storici.results.map((r) => ({ id: r.d1, mese: r.mese, tipo: r.tipo, d1: r.d1, d2: r.d2, tit: r.tit, cam: r.cam,
     fest: r.fest, proposta: false }));
   if (segs.length) turni.push(...turniAssegnati(segs, segs[0].dal, fino).map((t) => ({ id: t.d1, ...t })));
@@ -644,11 +658,11 @@ async function prendiTurno(db, id, body) {
   if (t.d2 < oggi()) throw new ApiError(409, "Il turno e gia passato");
   const [upd] = await db.batch([
     db.prepare("UPDATE extra_turni SET titolare = ?2 WHERE id = ?1 AND titolare IS NULL").bind(id, who),
-    db.prepare("INSERT OR IGNORE INTO volontari(shift_id) SELECT ?1 WHERE EXISTS (SELECT 1 FROM extra_turni WHERE id = ?1 AND titolare = ?2)").bind(id, who),
+    db.prepare("INSERT OR IGNORE INTO volontari(shift_id) SELECT ?1 WHERE EXISTS (SELECT 1 FROM extra_turni WHERE id = ?1 AND titolare = ?2 AND periodo <> 'venerdi')").bind(id, who),
     db.prepare(BUMP),
   ]);
   if (upd.meta.changes !== 1) throw new ApiError(409, "Qualcuno l'ha gia preso");
-  await evento(db, who, `${who} ha preso il turno infrasettimanale ${quando(t)}`).run();
+  await evento(db, who, `${who} ha preso ${t.venerdi ? "la notte libera" : "il turno infrasettimanale"} ${quando(t)}`).run();
   return { ok: true };
 }
 
@@ -862,8 +876,8 @@ async function turniDiDomani(db) {
   return st.turni.filter((t) => t.d1 === domani).map((t) => {
     const ov = st.overrides[t.id];
     const chi = (ov ? ov.newHolder : t.cam) || t.tit || "";
-    const inizio = t.tipo === "s/d" && !t.anticipo ? "12:00" : "20:00";
-    return { id: `${t.id}:${chi}`, chi, testo: `Turno dalle ${inizio} di ${g(t.d1)} alle 20:00 di ${g(t.d2)}.` };
+    const inizio = t.tipo === "s/d" && !t.anticipo ? "12:00" : "20:00", fine = t.venerdi ? "12:00" : "20:00";
+    return { id: `${t.id}:${chi}`, chi, testo: `Turno dalle ${inizio} di ${g(t.d1)} alle ${fine} di ${g(t.d2)}.` };
   }).filter((t) => t.chi);
 }
 
