@@ -4,8 +4,8 @@
 //   - per ogni festività nazionale che cade da lunedì a venerdì, un turno vigilia + festivo;
 //   - orari: weekend dalle 12:00 del sabato alle 20:00 della domenica; vigilia + festivo dalle 20:00 della vigilia
 //     alle 20:00 del festivo;
-//   - se il festivo cade di venerdì, il titolare del weekend prende servizio alle 20:00 del festivo
-//     (turno da venerdì 20:00 a domenica 20:00: due notti). Il turno resta identificato dal sabato ("id");
+//   - se il festivo cade di venerdì, il weekend resta dalle 12:00 del sabato e la notte del venerdì (20:00 -> 12:00
+//     del sabato) e un turno a parte, libero da assegnare (lo crea il worker: vedi notteVenerdi), fuori dalla rotazione;
 //   - i turni si assegnano a rotazione, nell'ordine della sequenza in vigore.
 // La sequenza può cambiare nel tempo: ogni "segmento" vale dal giorno "dal" al successivo,
 // e il primo turno dal giorno "dal" in poi tocca al primo nome della sua sequenza.
@@ -55,9 +55,7 @@ export function turniTra(da, a) {
     const dopo = addDays(d, 1), wd = d.getUTCDay();
     if (wd === 6) { // sabato-domenica
       const fest = [nomeFesta(d), nomeFesta(dopo)].filter(Boolean).join("; ");
-      const prima = addDays(d, -1), festaVen = nomeFesta(prima);
-      if (festaVen) out.push({ id: ymd(d), d1: ymd(prima), d2: ymd(dopo), tipo: "s/d", fest, anticipo: festaVen });
-      else out.push({ d1: ymd(d), d2: ymd(dopo), tipo: "s/d", fest });
+      out.push({ d1: ymd(d), d2: ymd(dopo), tipo: "s/d", fest });
     } else { // vigilia + festivo, se il festivo cade da lunedì a venerdì (sabato e domenica sono già nel weekend)
       const fest = nomeFesta(dopo), wd2 = dopo.getUTCDay();
       if (fest && wd2 >= 1 && wd2 <= 5) out.push({ d1: ymd(d), d2: ymd(dopo), tipo: "festivo", fest });
@@ -81,6 +79,16 @@ export function turniAssegnati(segmenti, da, a) {
       out.push({ ...t, tit: seg.ordine[i % seg.ordine.length], cam: "", proposta: false,
         mese: `${MESI_LUNGHI[d2.getUTCMonth()]} ${d2.getUTCFullYear()}` });
     });
+  }
+  return out;
+}
+
+/** Venerdì festivi tra da e a (inclusi): la loro notte (20:00 -> 12:00 del sabato) e un turno libero a parte. */
+export function venerdiFestivi(da, a) {
+  const out = [];
+  for (let d = toDate(da), fine = toDate(a); d <= fine; d = addDays(d, 1)) {
+    const f = d.getUTCDay() === 5 && nomeFesta(d);
+    if (f) out.push({ d1: ymd(d), d2: ymd(addDays(d, 1)), festa: f });
   }
   return out;
 }

@@ -315,7 +315,7 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
         <h2 class="sec">Turni per persona</h2>
         <div class="yearrow" id="sumYears"></div>
         <div id="sumBars"></div>
-        <p class="note" style="margin-top:12px">Per ogni persona: turni gia <strong>fatti</strong> e turni <strong>da fare</strong> nell'anno scelto, con il numero di notti (weekend e festivo: 1 notte; venerdi festivo attaccato al weekend: 2 notti). <strong>Notti extra</strong>: notti dei turni volontari (aggiunti con "Aggiungi un turno fatto da te", anche di supporto su una notte già coperta, e infrasettimanali liberi presi dal calendario); sono contate solo qui, non scalano i turni da fare, e i cambi su questi turni non creano crediti né debiti. <strong>Notti totali</strong>: notti dei turni fatti + da fare + notti extra. Turni assegnati a chi li fa davvero (cambi accettati compresi). L'anno e quello del mese sotto cui il turno compare nel calendario.</p>
+        <p class="note" style="margin-top:12px">Per ogni persona: turni gia <strong>fatti</strong> e turni <strong>da fare</strong> nell'anno scelto, con il numero di notti (ogni turno: 1 notte; i turni passati fatti col venerdì festivo attaccato al weekend: 2 notti). <strong>Notti extra</strong>: notti dei turni volontari (aggiunti con "Aggiungi un turno fatto da te", anche di supporto su una notte già coperta, e infrasettimanali liberi presi dal calendario); sono contate solo qui, non scalano i turni da fare, e i cambi su questi turni non creano crediti né debiti. <strong>Notti totali</strong>: notti dei turni fatti + da fare + notti extra. Turni assegnati a chi li fa davvero (cambi accettati compresi). L'anno e quello del mese sotto cui il turno compare nel calendario.</p>
       </div>
       <div class="sum-card">
         <h2 class="sec">Legenda</h2>
@@ -323,15 +323,15 @@ textarea.fld{resize:vertical; min-height:60px; font-family:var(--sans);}
           • <strong>weekend</strong>: dalle 12:00 del sabato alle 20:00 della domenica (12→20);<br>
           • <strong>festivi e infrasettimanali</strong>: dalle 20:00 del giorno prima alle 20:00 del giorno festivo o di ferie (20→20),
           es. 24-25 dic: dalle 20:00 del 24 alle 20:00 del 25;<br>
-          • se il festivo cade di <strong>venerdì</strong>, il weekend inizia alle 20:00 del venerdì.</p>
+          • se il festivo cade di <strong>venerdì</strong>, il weekend inizia comunque alle 12:00 del sabato e la notte del venerdì (20:00 → 12:00 del sabato) è un turno libero a parte, da assegnare.</p>
         <div class="legenda">
-          <span class="tag festivo">dalle 20:00 di Natale</span><span>weekend che inizia la sera del festivo del venerdì</span>
           <span class="tag oggi">in corso</span><span>il turno di oggi</span>
           <span class="tag festivo">Natale</span><span>giorno festivo (col suo nome)</span>
           <span class="tag cambio">cambio</span><span>lo fa un altro al posto di chi era in sequenza</span>
           <span class="tag open-req">richiesta cambio aperta</span><span>si cerca chi lo sostituisca</span>
           <span class="tag infra">infrasettimanale</span><span>notte feriale aggiunta dall'amministratore</span>
           <span class="tag infra">aggiunto</span><span>notte in più proposta da qualcuno e approvata</span>
+          <span class="tag infra">venerdì festivo</span><span>notte del venerdì festivo (20→12 del sabato), da assegnare; conta come turno normale</span>
           <span class="tag libero">libero</span><span>nessuno l'ha ancora preso</span>
         </div>
       </div>
@@ -560,7 +560,7 @@ function colorOf(name){
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function parseD(s){ const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
 /** Orario: weekend dalle 12:00 del sabato; festivi, infrasettimanali e weekend anticipato dalle 20:00. Fine sempre alle 20:00. */
-function oreTurno(r){ return (r.tipo === "s/d" && !r.anticipo ? "12" : "20") + "→20"; }
+function oreTurno(r){ return (r.tipo === "s/d" && !r.anticipo ? "12" : "20") + "→" + (r.venerdi ? "12" : "20"); }
 function monthsOf(r){ const a = r.dd1.getMonth(), b = r.dd2.getMonth(); return a === b ? MONTHS_SHORT[a] : MONTHS_SHORT[a]+"-"+MONTHS_SHORT[b]; }
 function wd(d){ return WD[(d.getDay()+6)%7]; }
 function fmtShort(d){ return d.getDate()+" "+MONTHS_SHORT[d.getMonth()]; }
@@ -725,7 +725,7 @@ function tagsFor(r, full){
   if(r.fest) t.push(`<span class="tag festivo">${esc(full ? r.fest : r.fest.split(";")[0].trim())}</span>`);
   // Nella lista la motivazione (fino a 300 caratteri) va sotto, per intero; nel riquadro in alto solo l'inizio.
   const breve = r.motivo && r.motivo.length > 28 ? r.motivo.slice(0, 27) + "…" : r.motivo;
-  if(r.tipo === "infrasettimanale") t.push(`<span class="tag infra">${r.supporto ? "supporto" : r.proposto_da ? "aggiunto" : "infrasettimanale"}${!full && breve ? ": " + esc(breve) : ""}</span>`);
+  if(r.tipo === "infrasettimanale") t.push(`<span class="tag infra">${r.venerdi ? "venerdì festivo" : r.supporto ? "supporto" : r.proposto_da ? "aggiunto" : "infrasettimanale"}${!full && breve ? ": " + esc(breve) : ""}</span>`);
   if(isFree(r)) t.push(`<span class="tag libero">libero: chi lo prende?</span>`);
   if(cam && r.tit) t.push(`<span class="tag cambio">cambio: ${esc(cam)} al posto di ${esc(r.tit)}</span>`);
   if(openRequestFor(r.id)) t.push(`<span class="tag open-req">richiesta cambio aperta</span>`);
