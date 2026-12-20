@@ -51,3 +51,6 @@ CREATE TABLE IF NOT EXISTS chat_auto(id INTEGER PRIMARY KEY);
 
 -- Pagina "solo calendario": iscrizioni alle notifiche web (persona = chi si e scelto sulla pagina)
 CREATE TABLE IF NOT EXISTS web_push(endpoint TEXT PRIMARY KEY, persona TEXT, creato_il INTEGER NOT NULL);
+
+-- Turni volontari: infrasettimanali liberi presi dal calendario (le proposte approvate sono volontarie da sole)
+CREATE TABLE IF NOT EXISTS volontari(shift_id TEXT PRIMARY KEY);
